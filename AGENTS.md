@@ -138,19 +138,11 @@ Desired state is computed: a person with active HR status should hold exactly th
 
 Do not implement anything that depends on these until the owner decides. When decided, record an ADR and move the item to Section 10.
 
-1. **Orphan account policy:** flag only, disable, or delete accounts that have no matching HR record.
-2. **Leaver handling:** deactivate immediately, and whether to delete after a retention period.
-3. **Mover handling:** remove old roles immediately or after a grace period, and in what order relative to granting new roles.
-4. **Remediation mode per finding type:** auto-remediate or report only.
-5. **Event ordering:** Service Bus sessions keyed by person, or ordering enforced in the database by version numbers.
-6. **Idempotency key design:** what makes two events the same event.
-7. **HR change detection:** full snapshot diff, database change tracking, or both.
-8. **Entra ID write scope:** read only for reconciliation, or also disable accounts on leave.
-9. **C# data access:** EF Core or Dapper. **C# API style:** minimal APIs or controllers.
-10. **Downstream App hosting:** App Service or Container Apps.
-11. **Function hosting plan** for the Python hub.
-12. **Local auth for the SCIM endpoint:** how the C# app authenticates the hub during local development, before Entra ID tokens are wired in (for example a development-only mode that cannot be enabled outside the Development environment).
-13. **Database migration tooling:** plain versioned SQL scripts, a migration runner such as DbUp, or EF Core migrations for the app database.
+Items keep their original numbers so earlier references stay valid. Decided items are listed in Section 10.
+
+* **8. Entra ID write scope:** read only for reconciliation, or also disable accounts on leave. Until decided, directory sync and reconciliation only read the directory.
+* **10. Downstream App hosting:** App Service or Container Apps.
+* **11. Function hosting plan** for the Python hub.
 
 ## 10. Decision log
 
@@ -161,6 +153,13 @@ Decisions made so far (details in `docs/adr/`):
 * Separate databases for HR, hub and app.
 * Temporal tables for audit history.
 * Authentication between hub and app uses Entra ID tokens from the hub's managed identity, not a shared secret.
+* Decisions 5 and 6: per-person ordering by HR version numbers checked in the hub, and idempotency key `<hr_worker_id>:<event_type>:v<hr_version>` (ADR 0006, ADR 0007).
+* Decision 7: HR change detection by full snapshot diff for both the database and the file (ADR 0008).
+* Decision 9: EF Core with minimal APIs in the Downstream App (ADR 0009).
+* Decision 13: plain versioned SQL scripts applied by a PowerShell runner (ADR 0010).
+* Decision 12: a development-only bearer token for the local SCIM endpoint that cannot be enabled outside Development (ADR 0011).
+* Decisions 2 and 3: leavers are deactivated immediately and kept with their roles; movers get new roles granted before old roles are removed, in one operation (ADR 0012).
+* Decisions 1 and 4: orphan and missing accounts are reported; role drift and active leavers are auto-remediated (ADR 0013).
 
 ## 11. Testing strategy
 
