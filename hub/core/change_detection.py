@@ -67,9 +67,19 @@ def detect_changes(
 
     Returns:
         The changes, ordered by worker ID.
+
+    Raises:
+        ValueError: If a worker ID appears more than once. Callers must resolve
+            duplicates first (the file parser quarantines them), because applying
+            two versions of one worker in the wrong order would move state backwards.
     """
+    ordered = sorted(records, key=lambda r: r.worker_id)
+    for first, second in zip(ordered, ordered[1:], strict=False):
+        if first.worker_id == second.worker_id:
+            raise ValueError(f"worker {first.worker_id} appears more than once in one batch")
+
     changes: list[DetectedChange] = []
-    for record in sorted(records, key=lambda r: r.worker_id):
+    for record in ordered:
         previous = known.get(record.worker_id)
         if previous is not None and record.version <= previous.hr_version:
             continue

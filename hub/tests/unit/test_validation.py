@@ -68,8 +68,11 @@ def test_valid_row_becomes_a_record_with_lower_case_email() -> None:
         ({"job_code": "CEO"}, "unknown job_code 'CEO'"),
         ({"start_date": "2026-13-01"}, "start_date '2026-13-01' is not a valid date"),
         ({"employment_status": "retired"}, "employment_status 'retired' is not one of"),
-        ({"version": "0"}, "version '0' must be a positive whole number"),
-        ({"version": "abc"}, "version 'abc' must be a positive whole number"),
+        ({"version": "0"}, "version '0' must be a whole number from 1 to"),
+        ({"version": "abc"}, "version 'abc' must be a whole number from 1 to"),
+        ({"version": "\u00b2"}, "must be a whole number from 1 to"),
+        ({"version": "9999999999"}, "version '9999999999' must be a whole number from 1 to"),
+        ({"start_date": "20260105"}, "start_date '20260105' is not a valid date"),
         ({"work_email": "not-an-email"}, "work_email 'not-an-email' is not a valid email"),
         ({"worker_id": "W 1"}, "worker_id 'W 1' must be"),
         ({"employment_status": "terminated"}, "a terminated worker needs an end_date"),
@@ -176,3 +179,42 @@ def test_blank_lines_are_skipped_and_line_numbers_still_match_the_file() -> None
     text = f"{HEADER}\n\n{line(department='XYZ')}\n"
     result = parse_hr_file(text, REFERENCE)
     assert result.rejections[0].row_number == 3
+
+
+def test_worker_ids_are_normalised_to_upper_case() -> None:
+    record = validate_fields(fields(worker_id="w000001", manager_worker_id="w000002"), REFERENCE)
+    assert isinstance(record, WorkerRecord)
+    assert record.worker_id == "W000001"
+    assert record.manager_worker_id == "W000002"
+
+
+def test_duplicates_that_differ_only_in_case_are_all_quarantined() -> None:
+    text = "\n".join([HEADER, line(), line(worker_id="w000001")])
+    result = parse_hr_file(text, REFERENCE)
+    assert result.records == ()
+    assert [r.row_number for r in result.rejections] == [2, 3]
+
+
+def test_duplicate_whose_other_copy_is_malformed_is_still_quarantined() -> None:
+    text = "\n".join([HEADER, line(), "W000001,Only,Three"])
+    result = parse_hr_file(text, REFERENCE)
+    assert result.records == ()
+    assert len(result.rejections) == 2
+
+
+def test_quoted_field_with_a_line_break_is_one_record_and_line_numbers_follow() -> None:
+    multi_line = line(last_name='"Stone\nJr."')
+    text = "\n".join([HEADER, multi_line, line(worker_id="W000002", department="XYZ")])
+    result = parse_hr_file(text, REFERENCE)
+    assert result.records[0].last_name == "Stone\nJr."
+    assert result.rejections[0].row_number == 4
+
+
+def test_long_values_are_shortened_so_quarantine_columns_never_overflow() -> None:
+    long_value = "X" * 5000
+    row = line(worker_id="W" + "9" * 500, department=long_value, job_code=long_value)
+    result = parse_hr_file(f"{HEADER}\n{row}", REFERENCE)
+    rejection = result.rejections[0]
+    assert len(rejection.reason) <= 1000
+    assert rejection.worker_id is not None
+    assert len(rejection.worker_id) <= 100

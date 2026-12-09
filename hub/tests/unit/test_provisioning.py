@@ -11,6 +11,7 @@ from core.provisioning import (
     desired_account,
     is_stale,
     plan_account_change,
+    role_value_path,
 )
 
 
@@ -101,3 +102,7 @@ def test_same_or_newer_version_or_nothing_applied_is_not_stale() -> None:
     assert not is_stale(5, 5)
     assert not is_stale(6, 5)
     assert not is_stale(1, None)
+
+
+def test_role_names_are_escaped_in_scim_paths() -> None:
+    assert role_value_path('odd"role\\x') == 'roles[value eq "odd\\"role\\\\x"]'

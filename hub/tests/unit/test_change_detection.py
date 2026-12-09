@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
 
+import pytest
+
 from core.change_detection import (
     ChangeKind,
     DetectedChange,
@@ -159,3 +161,8 @@ def test_rehire_transfer_and_termination_in_one_batch() -> None:
 
 def test_empty_batch_produces_nothing() -> None:
     assert detect_changes([], {}) == []
+
+
+def test_duplicate_worker_in_one_batch_is_refused() -> None:
+    with pytest.raises(ValueError, match="appears more than once"):
+        detect_changes([record(version=3), record(version=2)], known(record()))

@@ -5,7 +5,10 @@ each app, calls these functions and acts on the findings according to
 :data:`REMEDIATION_POLICY` (ADR 0013).
 
 Accounts are matched to workers by the account's externalId (the hub sends the
-HR worker ID) and, failing that, by userName equal to the worker's work email.
+HR worker ID). Only an account with no externalId may be matched by userName
+equal to the worker's work email: an account whose externalId names someone
+else must never be matched to this worker, because auto-remediation would then
+change the wrong person's access. An account claimed by nobody is an orphan.
 """
 
 from __future__ import annotations
@@ -112,18 +115,25 @@ def compare_app(
         Findings ordered by type and subject.
     """
     by_worker_id: dict[str, ObservedAccount] = {}
-    by_user_name: dict[str, ObservedAccount] = {}
+    unlinked_by_user_name: dict[str, ObservedAccount] = {}
     every_account: dict[str, ObservedAccount] = {}
-    for observed in accounts:
+    for observed in sorted(accounts, key=lambda a: a.account_id):
         every_account[observed.account_id] = observed
         if observed.external_id:
-            by_worker_id[observed.external_id] = observed
-        by_user_name[observed.user_name.lower()] = observed
+            # The app enforces a unique externalId; if two accounts still share
+            # one, the first is matched and the other is reported as an orphan.
+            by_worker_id.setdefault(observed.external_id.upper(), observed)
+        else:
+            unlinked_by_user_name.setdefault(observed.user_name.lower(), observed)
 
     findings: list[Finding] = []
     matched: set[str] = set()
     for worker in workers:
-        account = by_worker_id.get(worker.worker_id) or by_user_name.get(worker.work_email.lower())
+        account = by_worker_id.get(worker.worker_id.upper())
+        if account is None:
+            candidate = unlinked_by_user_name.get(worker.work_email.lower())
+            if candidate is not None and candidate.account_id not in matched:
+                account = candidate
         if account is not None:
             matched.add(account.account_id)
         findings.extend(_compare_worker(worker, account, roles_for))
@@ -136,7 +146,11 @@ def compare_app(
                     f"account:{account_id}",
                     worker_id=None,
                     account_id=account_id,
-                    details={"user_name": orphan.user_name, "active": orphan.active},
+                    details={
+                        "user_name": orphan.user_name,
+                        "external_id": orphan.external_id,
+                        "active": orphan.active,
+                    },
                 )
             )
     return sorted(findings, key=lambda f: (f.finding_type.value, f.subject_key))
@@ -160,6 +174,8 @@ def _compare_worker(
             ]
         return []
 
+    # An employed worker whose account is inactive has no working access, so it
+    # counts as missing and is reported (ADR 0013), not reactivated automatically.
     if account is None or not account.active:
         reason = "no account" if account is None else "account is inactive"
         return [

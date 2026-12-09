@@ -118,7 +118,7 @@ def plan_account_change(desired: DesiredAccount, actual: ActualAccount | None) -
     operations: list[PatchOperation] = []
     if granted:
         operations.append(PatchOperation("add", "roles", [{"value": role} for role in granted]))
-    operations.extend(PatchOperation("remove", f'roles[value eq "{role}"]') for role in revoked)
+    operations.extend(PatchOperation("remove", role_value_path(role)) for role in revoked)
 
     if not actual.active:
         operations.append(PatchOperation("replace", "active", True))
@@ -128,6 +128,12 @@ def plan_account_change(desired: DesiredAccount, actual: ActualAccount | None) -
     else:
         action = Action.NO_CHANGE
     return ProvisioningPlan(action, tuple(operations), granted=granted, revoked=revoked)
+
+
+def role_value_path(role: str) -> str:
+    """SCIM path selecting one role, with the value escaped as a SCIM string."""
+    escaped = role.replace("\\", "\\\\").replace('"', '\\"')
+    return f'roles[value eq "{escaped}"]'
 
 
 def is_stale(event_version: int, last_applied_version: int | None) -> bool:

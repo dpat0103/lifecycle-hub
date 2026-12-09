@@ -132,3 +132,31 @@ def test_directory_mismatches_are_reported() -> None:
     ]
     assert all(f.remediation is Remediation.REPORT for f in findings)
     assert FindingType.DIRECTORY_MISMATCH in {f.finding_type for f in findings}
+
+
+def test_user_name_fallback_never_takes_an_account_that_belongs_to_someone_else() -> None:
+    # W1 owns a1 by externalId, but a1's userName is W2's email. W2 is terminated.
+    a1 = account("a1", "W1", "app.user", "deploy.engineer", user_name="w2@example.test")
+    findings = compare_app(
+        [worker("W1"), worker("W2", EmploymentStatus.TERMINATED)], [a1], roles_for
+    )
+    assert findings == []
+
+
+def test_worker_ids_match_external_ids_without_regard_to_case() -> None:
+    findings = compare_app(
+        [worker("W1")], [account("a1", "w1", "app.user", "deploy.engineer")], roles_for
+    )
+    assert findings == []
+
+
+def test_second_account_with_the_same_external_id_is_an_orphan() -> None:
+    findings = compare_app(
+        [worker("W1")],
+        [
+            account("a1", "W1", "app.user", "deploy.engineer"),
+            account("a2", "W1", "app.user", "deploy.engineer", user_name="copy@example.test"),
+        ],
+        roles_for,
+    )
+    assert types(findings) == [("orphan_account", "account:a2")]
