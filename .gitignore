@@ -1,0 +1,40 @@
+# Secrets and local settings
+.env
+.env.local
+**/local.settings.json
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Azure Functions
+.python_packages/
+
+# Azurite and local data
+__azurite_db*__.json
+__blobstorage__/
+__queuestorage__/
+.azurite/
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,292 @@
+# Lifecycle Hub: Project Brief for AI Coding Assistants
+
+Working name: **Lifecycle Hub**. An employee lifecycle integration system on Microsoft Azure.
+
+This file is the source of truth for Claude, Codex or any AI assistant working in this repo. Read it fully before making changes.
+
+## 1. What this project is
+
+When a person joins, changes roles or leaves, every system they use must reflect it quickly, correctly and with proof. Lifecycle Hub keeps an HR system of record, a directory (Microsoft Entra ID) and downstream applications in agreement on who has access to what. It detects drift, fixes it according to policy, and keeps an audit history that can answer "who had this access, when, and why."
+
+One-line pitch: *It keeps HR, the directory and every app in agreement on who has access to what, fixes drift automatically, and can prove the history behind every change.*
+
+Framing: this is an **integration system with an audit trail**, not a security product. Do not describe it as enforcing compliance or replacing a security program.
+
+## 2. How we work together (read this first)
+
+The owner of this repo is the designer and decision maker. AI assistants accelerate implementation. They do not choose the architecture.
+
+**Rules for the AI assistant:**
+
+1. **Propose before building.** For anything beyond a small, local change, first describe the approach, the alternatives considered and the tradeoffs. Wait for approval before writing the code.
+2. **Never make an open decision silently.** Section 9 lists decisions the owner has not made yet. If a task depends on one, stop and ask. Do not pick a default and move on.
+3. **Explain the code.** After writing anything non-trivial, summarize what it does, why it is shaped that way and what could go wrong. Be ready to answer "why" questions with real tradeoffs, not restatements.
+4. **Teach the C#.** The owner is strong in Python and learning C# and .NET. When writing C#, briefly explain idioms that differ from Python (dependency injection, async/await patterns, nullable reference types, EF Core or Dapper behavior, middleware). Prefer clear, conventional C# over clever C#.
+5. **Keep changes small.** Aim for focused changes that can be reviewed in one sitting. If a change will be large, propose how to split it first.
+6. **No new dependencies without asking.** Name the package, why it is needed and the alternative.
+7. **Tests come with the code.** Every behavior change includes tests (Section 11). Do not mark work done while tests fail.
+8. **Leave markers, not guesses.** When something needs an owner decision mid-task, leave a `TODO(owner):` comment with the question and continue only on parts that do not depend on it.
+9. **Record decisions.** When the owner makes a design decision, draft a short Architecture Decision Record in `docs/adr/` for the owner to review and edit. The owner has final say on the wording.
+10. **Stay honest.** If you are unsure how an Azure service behaves, say so and point to what should be verified in the docs. Do not invent API behavior, limits or prices.
+
+## 3. Hard rules
+
+* **Synthetic data only.** All people, names and emails are generated. No real personal data anywhere, including test fixtures and screenshots.
+* **No code, names or designs from any previous employer.** Build from public standards (SCIM 2.0, Microsoft Graph) and first principles.
+* **No secrets in code, config files or commits.** Use managed identity wherever possible and Key Vault for anything else.
+* **All Azure infrastructure is defined in Bicep.** Nothing is created by hand in the portal except one-time bootstrap steps, which must be documented.
+* **Least privilege.** Every identity gets only the permissions its job needs, and each grant is documented.
+
+## 4. Architecture overview
+
+```
+ HR system of record (Azure SQL, hr database)
+   + nightly HR file drop (CSV or XML in Blob Storage)
+        |
+        v
+ HR ingest (Python, Azure Functions)
+   diffs HR state against hub state, emits lifecycle events
+        |
+        v
+ Service Bus topic: lifecycle-events
+        |
+        +--> app provisioner (Python)  ---- SCIM 2.0 ---->  Downstream App (C#, ASP.NET Core)
+        |                                                    users and roles in Azure SQL (app database)
+        +--> directory sync (Python)   ---- Microsoft Graph ---->  Entra ID
+        |
+        +--> audit writer (Python)  -->  hub database (Azure SQL)
+
+ Reconciliation (Python, timer-triggered)
+   reads HR, Entra ID (Graph) and each app (SCIM GET)
+   compares actual state to desired state, records findings,
+   remediates according to policy
+
+ Observability: Application Insights with one correlation ID from the HR change through every operation
+```
+
+### Components
+
+* **HR system of record (simulated).** An `hr` database in Azure SQL plus a nightly file drop in Blob Storage, because real HR feeds often arrive as batch files. HR is the source of truth for employment status, department and job.
+* **HR ingest (Python, Azure Functions).** Detects changes in HR data, validates rows, quarantines bad rows without failing the whole batch, and publishes joiner, mover, leaver and rehire events.
+* **Service Bus topic `lifecycle-events`.** Decouples detection from action. Each consumer has its own subscription, retries and dead-letter queue.
+* **App provisioner (Python).** Turns lifecycle events into SCIM calls against each downstream app, using role mapping rules to decide which roles a person should hold.
+* **Directory sync (Python).** Reads and, if approved (Section 9), updates Entra ID through Microsoft Graph.
+* **Downstream App (C#, ASP.NET Core).** A small internal application with its own users and roles in Azure SQL. It exposes a SCIM 2.0 endpoint so the hub can provision it. This is the main C# component.
+* **Reconciliation (Python, timer-triggered).** The safety net. Events can be missed, so a scheduled job compares every system against the desired state and records findings: orphan accounts, leavers with active access, role drift, missing accounts and directory mismatches.
+* **Hub database (Azure SQL).** People, role mapping rules, observed app accounts, lifecycle events, provisioning operations, reconciliation runs and findings. Key tables are system-versioned temporal tables so history is queryable.
+* **Reporting.** An endpoint or page that answers "who had role X in app Y on date Z" and lists open findings.
+
+## 5. Tech stack and language split
+
+* **Python 3.12** for the hub: Azure Functions, ingestion, provisioning, reconciliation, Graph access, reports. Libraries to prefer: `azure-functions`, `azure-servicebus`, `azure-identity`, `pyodbc` or SQLAlchemy with the SQL Server dialect, `httpx`, `pydantic`. Confirm with the owner before adding others.
+* **C# on the current .NET LTS release** for the Downstream App: ASP.NET Core minimal APIs or controllers (owner decides), EF Core or Dapper for data access (owner decides), xUnit for tests.
+* **Azure SQL Database** for all relational data. Use SQL Server features where they add value: system-versioned temporal tables, proper constraints, indexed foreign keys.
+* **Azure Service Bus (Standard tier)** for messaging. Standard tier is required for topics.
+* **Bicep** for infrastructure. **GitHub Actions** with OIDC federated credentials for CI/CD, no stored cloud secrets.
+* **Application Insights** with OpenTelemetry for traces, logs and metrics.
+
+## 6. Azure resources (initial plan, owner to confirm)
+
+* One resource group per environment (start with `dev`).
+* Azure SQL logical server with three databases: `hr`, `hub`, `app`. Separate databases on purpose, so each system owns its data like real systems do. Check the Azure SQL free offer and serverless tier to control cost.
+* Service Bus namespace (Standard) with topic `lifecycle-events` and one subscription per consumer.
+* Function App (Python) for ingest, provisioner, directory sync, audit writer and reconciliation.
+* App Service or Container Apps for the C# Downstream App (owner decides).
+* Storage account for the HR file drop and Functions storage.
+* Key Vault for any secret that cannot be replaced with managed identity.
+* Application Insights and a Log Analytics workspace.
+* Entra ID app registrations:
+  * Hub identity to call Microsoft Graph with the minimum application permissions (start with reading users and groups).
+  * Downstream App API registration that exposes an app role such as `Scim.Provision`, granted only to the hub's managed identity. The app validates Entra tokens on every SCIM request, so there is no shared bearer secret.
+* Budget with alerts on the subscription. Cost awareness is part of the design.
+
+Naming convention: `<type>-lifecyclehub-<env>`, for example `sb-lifecyclehub-dev`, `sql-lifecyclehub-dev`, `func-lifecyclehub-dev`.
+
+## 7. Domain model (starting proposal, owner to finalize)
+
+### hr database (simulated HR system)
+* `worker`: worker_id (HR key), first_name, last_name, work_email, department, job_code, manager_worker_id, employment_status (active, leave, terminated), start_date, end_date. Temporal.
+
+### hub database
+* `person`: person_id, hr_worker_id (unique), entra_object_id (nullable), user_principal_name, status, department, job_code. Temporal.
+* `app`: app_id, name, scim_base_url, auth audience.
+* `role_mapping_rule`: rule_id, department (nullable), job_code (nullable), app_id, app_role, priority, is_active. Temporal, so changes to access policy are auditable too.
+* `app_account`: app_id, external_id, person_id (nullable for orphans), is_active, roles snapshot, last_seen_at. This is observed state from the last read of each app.
+* `lifecycle_event`: event_id, person_id, event_type (joiner, mover, leaver, rehire), source (database change or file), detected_at, payload, idempotency_key (unique), correlation_id.
+* `provisioning_operation`: operation_id, event_id, app_id, action (create, update_roles, deactivate, reactivate), status (pending, succeeded, failed, dead_lettered), attempt_count, last_error, completed_at, correlation_id.
+* `reconciliation_run`: run_id, started_at, finished_at, status, counts per finding type.
+* `reconciliation_finding`: finding_id, run_id, finding_type (orphan_account, leaver_active, role_drift, missing_account, directory_mismatch), person_id, app_id, details, resolution (open, auto_remediated, manually_resolved, accepted), resolved_at.
+* `hr_ingest_rejection`: rejection_id, batch_id, row_number, raw_row, reason, received_at.
+
+### app database (Downstream App, owned by the C# service)
+* `users`: id, external_id, user_name, display_name, email, active, created_at, updated_at. Temporal.
+* `user_roles`: user_id, role_name, granted_at. Temporal.
+
+Desired state is computed: a person with active HR status should hold exactly the app roles that their department and job code map to. Everything else is drift.
+
+## 8. Core behaviors and invariants
+
+* **HR is the source of truth** for employment status, department and job. The hub never overrides HR.
+* **At-least-once delivery is assumed.** Every consumer is idempotent. Applying the same event twice must have the same effect as applying it once.
+* **Per-person ordering matters.** Events for the same person must not be applied out of order (a leaver must not be undone by a late joiner). See Section 9 for the ordering decision.
+* **Failures are visible, never silent.** Retries use backoff. Messages that keep failing go to the dead-letter queue with the reason, and appear on the health view.
+* **One bad record never blocks the batch.** Invalid HR rows are quarantined in `hr_ingest_rejection` with a reason, and the rest of the batch is processed.
+* **Reconciliation catches what events miss.** It reads actual state from every system rather than trusting the hub's own records.
+* **Every change is traceable.** One correlation ID flows from the HR change through events, SCIM calls and audit rows, and shows up in Application Insights.
+
+## 9. Open decisions (owner decides, AI must ask)
+
+Do not implement anything that depends on these until the owner decides. When decided, record an ADR and move the item to Section 10.
+
+1. **Orphan account policy:** flag only, disable, or delete accounts that have no matching HR record.
+2. **Leaver handling:** deactivate immediately, and whether to delete after a retention period.
+3. **Mover handling:** remove old roles immediately or after a grace period, and in what order relative to granting new roles.
+4. **Remediation mode per finding type:** auto-remediate or report only.
+5. **Event ordering:** Service Bus sessions keyed by person, or ordering enforced in the database by version numbers.
+6. **Idempotency key design:** what makes two events the same event.
+7. **HR change detection:** full snapshot diff, database change tracking, or both.
+8. **Entra ID write scope:** read only for reconciliation, or also disable accounts on leave.
+9. **C# data access:** EF Core or Dapper. **C# API style:** minimal APIs or controllers.
+10. **Downstream App hosting:** App Service or Container Apps.
+11. **Function hosting plan** for the Python hub.
+12. **Local auth for the SCIM endpoint:** how the C# app authenticates the hub during local development, before Entra ID tokens are wired in (for example a development-only mode that cannot be enabled outside the Development environment).
+13. **Database migration tooling:** plain versioned SQL scripts, a migration runner such as DbUp, or EF Core migrations for the app database.
+
+## 10. Decision log
+
+Decisions made so far (details in `docs/adr/`):
+
+* Hub logic in Python, Downstream App in C#. They communicate only through SCIM 2.0 over HTTPS, so either side can be replaced.
+* The hub calls the app's SCIM endpoint directly instead of relying on Entra ID's built-in provisioning service (that service needs Entra ID P1 licensing and would hide the integration logic this project is meant to show).
+* Separate databases for HR, hub and app.
+* Temporal tables for audit history.
+* Authentication between hub and app uses Entra ID tokens from the hub's managed identity, not a shared secret.
+
+## 11. Testing strategy
+
+* **Unit tests** for pure logic, written first where practical: role mapping, desired state computation, HR diffing, reconciliation comparison, idempotency key generation. Keep this logic free of I/O so it is easy to test.
+* **Integration tests** against real dependencies running locally: SQL Server in a container, Azurite for Storage, and the Service Bus emulator if it fits (verify its current status before relying on it).
+* **SCIM contract tests** for the C# app (xUnit), covering create, filter by userName, patch active and patch roles, plus error responses in SCIM format.
+* **Scenario tests** for each demo scenario in Section 12, runnable end to end in the dev environment.
+* Python: `pytest`, `ruff` for lint and format, type hints throughout. C#: xUnit, `dotnet format`, nullable reference types enabled, warnings treated as errors.
+* CI runs all of it on every push and pull request.
+
+## 12. Demo scenarios (these are the acceptance tests)
+
+1. **Joiner:** a new HR worker gets an app account with the mapped roles within seconds.
+2. **Mover:** a department change removes old roles and grants new ones.
+3. **Leaver:** a termination deactivates the account in every app, with timestamps in the audit trail.
+4. **App down:** the C# app is stopped during a leaver event. The hub retries, succeeds when the app returns, and creates no duplicate operations.
+5. **Duplicate delivery:** the same event delivered twice produces one effect.
+6. **Bad HR row:** an invalid row in the nightly file is quarantined with a reason while the rest of the file is processed.
+7. **Drift:** a role granted directly in the app database is caught by reconciliation and handled per policy.
+8. **Orphan:** an app account with no HR record is reported as a finding.
+9. **Audit query:** answer "who had role X in app Y on date Z" from temporal history.
+10. **Rebuild:** deploy the whole environment from Bicep into an empty resource group.
+
+## 13. Scope
+
+**In scope:** one HR source (database plus file), Entra ID, one downstream C# app, the hub, reconciliation, audit reporting, health view, Bicep, CI/CD.
+
+**Stretch, only if ahead of schedule:** a second downstream app (for example a Salesforce Developer Edition org), a simple web UI for findings, moving the reporting API into C#.
+
+**Out of scope:** access request and approval workflows, privileged access management, single sign-on configuration for apps, segregation of duties analysis, any claim of regulatory compliance.
+
+## 14. Development approach and phases
+
+**Local first for the logic, Azure early for a thin slice.** One codebase runs both locally and in Azure. Switching between them is a configuration change (connection settings, `DefaultAzureCredential`), never a code change.
+
+* Locally, use the same engines as the cloud wherever possible: SQL Server in a container, Azurite for Storage, the Azure Service Bus emulator, Azure Functions Core Tools.
+* Microsoft Entra ID and Microsoft Graph cannot run locally. The directory sits behind an interface, with a fake directory backed by synthetic data locally and real Microsoft Graph in Azure.
+* Emulators differ from the cloud services. Anything that depends on emulator behavior must be confirmed in Azure.
+* **Development happens on native Windows. Azure runs Linux.** Code must be cross-platform: no hard-coded path separators or drive letters, no reliance on case-insensitive file names. Developer scripts are PowerShell 7 (`pwsh`), which runs on Windows, Linux and in GitHub Actions. Line endings are normalized to LF by `.gitattributes`.
+
+The current phase plan lives in `docs/plans/`. Work only on the active phase unless the owner says otherwise.
+
+* **Phase 1, local MVP (Dec 9 to 17):** repo, local stack, schemas, synthetic HR data, core logic, C# app with SCIM, hub wiring. Joiner, mover and leaver work end to end locally, plus duplicate handling, bad row quarantine and app-down retry. Plan: `docs/plans/phase-1-local.md`.
+* **Phase 2, first Azure slice (by Dec 20):** Bicep for the core resources, managed identity, Entra ID token validation in the C# app, and the joiner scenario working in Azure.
+* **Phase 3, complete system (Dec 21 to Jan 1):** reconciliation and findings, Microsoft Graph integration, audit reporting, Application Insights dashboards and alerts, CI/CD with OIDC. Each feature is built locally and deployed continuously.
+* **Phase 4, demo ready (Jan 2 to 5):** every demo scenario end to end in Azure, rebuild from Bicep, architecture diagram, ADRs complete, README, recorded backup demo.
+
+## 15. Definition of done for any feature
+
+* Behavior matches this brief and any related ADR.
+* Tests added and passing locally and in CI.
+* Logs and traces include the correlation ID. Failures are visible in local logs, and in Application Insights once deployed.
+* Infrastructure changes are in Bicep.
+* README or docs updated if behavior or setup changed.
+* The owner can explain how it works and why it was built that way.
+
+## 16. Git and GitHub workflow
+
+The history should read like a professional team's: every change traceable to a reason, small enough to review, and explained for both technical and non-technical readers.
+
+### Issues
+* Every piece of work starts as a GitHub issue. Types are labels: `feature`, `bug`, `chore`, `docs`, `decision`, `test`.
+* Each phase is a GitHub milestone (Phase 1 to Phase 4). Phase plan tasks (T0, T1 and so on) map to issues.
+* **Feature issues** use a user story and acceptance criteria: "As [who], I need [what], so that [why]", then a checklist of testable conditions.
+* **Bug issues** record steps to reproduce, expected vs actual behavior, and after the fix, the root cause. Every bug fix adds a regression test. Bugs found by deliberately breaking the system are logged the same way.
+* **Decision issues** hold the discussion for an open decision and close with a link to the ADR.
+
+### Branches
+* `main` is always working. No direct commits to `main`.
+* One short-lived branch per issue, named `<type>/<issue-number>-<short-description>`, for example `feat/12-hr-ingest` or `fix/31-duplicate-deactivation`.
+* Branch protection on `main`: pull request required, CI must pass.
+
+### Commits
+* Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`, with an optional scope, for example `feat(ingest): quarantine invalid HR rows`.
+* Subject line in the imperative mood, under about 72 characters. The body explains **why**, not what. The diff already shows what.
+* One logical change per commit. Formatting changes never mixed with behavior changes.
+* AI attribution trailers added by tools are kept. The project is openly AI-assisted.
+* No commit messages that mention people, employers or anything outside the project.
+
+### Pull requests
+* One PR per issue, small enough to review in one sitting. The PR links its issue with `Closes #<number>`.
+* Every PR description follows the template:
+  * **Summary in plain language:** two or three sentences anyone can understand.
+  * **What changed and why:** the technical detail.
+  * **How it was tested:** tests added, scenarios run.
+  * **Decisions:** links to any ADR created or affected.
+  * **Risks and follow-ups.**
+* The owner reviews every PR before merging, including AI-written ones, and leaves review comments where something needed explanation or change.
+* Merge with **squash merge**, using a Conventional Commit title, so `main` has one clear commit per change.
+
+### Releases
+* Tag the end of each phase: `v0.1.0` local MVP, `v0.2.0` first Azure slice, `v0.3.0` complete system, `v1.0.0` demo ready.
+* Each tag gets GitHub release notes in plain language: what works now, what changed, known limitations.
+
+### Documentation for every audience
+* **README:** starts with a plain-language explanation of the problem and what the system does, then a diagram, then how to run it, then links to deeper docs.
+* **`docs/architecture.md`:** components, data flow, and how failures are handled.
+* **`docs/glossary.md`:** terms like joiner/mover/leaver, SCIM, idempotency, dead-letter queue and temporal table, explained simply.
+* **`docs/adr/`:** one short record per decision.
+* **`docs/runbook.md`:** how to run, reset, deploy and troubleshoot.
+* **`docs/demo-script.md`:** the scenarios, step by step.
+
+### Code clarity
+* Every module starts with a short docstring or comment saying what it is responsible for and how it fits the system.
+* Public functions and classes have docstrings. Comments explain **why** something is done a certain way, especially around failure handling, idempotency and ordering. Do not add comments that restate the code.
+* Names are descriptive and match the domain language in this brief.
+
+### Keeping the repo clean
+* No dependency, file, service or tool without a stated reason. Remove template leftovers (for example the default sample endpoints in a new ASP.NET Core project).
+* No dead code, no commented-out code, no catch-all `utils` modules.
+* No badge walls, emoji-heavy docs or marketing language in the README.
+* Formatting and linting are enforced in CI, so style never comes up in review.
+* Enable GitHub secret scanning with push protection and Dependabot alerts. Never commit `.env` files or credentials.
+
+## 17. Repo layout (proposal)
+
+```
+/infra            Bicep modules and environment parameters
+/hub              Python Azure Functions app (ingest, provisioner, directory sync, audit, reconciliation)
+/hub/core         pure logic with no I/O (mapping, diffing, reconciliation)
+/app              C# ASP.NET Core Downstream App with SCIM endpoint
+/app.tests        xUnit tests for the app
+/db               SQL schema and migration scripts for hr, hub and app databases
+/scripts          PowerShell 7 developer scripts (start, stop and reset the local stack, demo scenarios)
+/tools            synthetic HR data generator
+/docs/adr         Architecture Decision Records
+/docs             architecture diagram, runbook, demo script
+/.github          CI/CD workflows
+```
