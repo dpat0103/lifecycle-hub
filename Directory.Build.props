@@ -1,0 +1,20 @@
+<!--
+  Build settings shared by every .NET project in the repo. MSBuild picks this file
+  up automatically for any project below this folder, so each .csproj only lists
+  what is specific to it.
+-->
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The compiler tracks which references may be null and warns on unsafe use. -->
+    <Nullable>enable</Nullable>
+    <!-- Warnings fail the build, so a nullable or analyzer warning cannot be ignored. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Apply the code style rules in .editorconfig during build, not only in the IDE. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest</AnalysisLevel>
+  </PropertyGroup>
+
+</Project>
