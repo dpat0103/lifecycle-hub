@@ -46,7 +46,9 @@ CREATE TABLE dbo.role_mapping_rule (
     department NVARCHAR(10) NULL,
     job_code NVARCHAR(10) NULL,
     app_id INT NOT NULL CONSTRAINT fk_role_mapping_rule_app REFERENCES dbo.app (app_id),
-    app_role NVARCHAR(100) NOT NULL,
+    -- Role names are plain identifiers, so they are always safe inside a SCIM filter.
+    app_role NVARCHAR(100) NOT NULL
+        CONSTRAINT ck_role_mapping_rule_app_role CHECK (app_role <> N'' AND app_role NOT LIKE N'%[^A-Za-z0-9._-]%'),
     priority INT NOT NULL CONSTRAINT df_role_mapping_rule_priority DEFAULT 100,
     is_active BIT NOT NULL CONSTRAINT df_role_mapping_rule_is_active DEFAULT 1,
     valid_from DATETIME2 GENERATED ALWAYS AS ROW START HIDDEN NOT NULL,
@@ -57,19 +59,20 @@ WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.role_mapping_rule_history));
 
 CREATE INDEX ix_role_mapping_rule_app ON dbo.role_mapping_rule (app_id);
 
--- Observed state: what the hub last saw in each app. external_id is the account's
--- id inside the app (the SCIM resource id). person_id is NULL for orphans.
+-- Observed state: what the hub last saw in each app. account_id is the account's
+-- id inside the app (the SCIM resource id, not SCIM externalId, which carries the
+-- HR worker ID). person_id is NULL for orphans.
 CREATE TABLE dbo.app_account (
     app_account_id INT IDENTITY(1, 1) NOT NULL CONSTRAINT pk_app_account PRIMARY KEY,
     app_id INT NOT NULL CONSTRAINT fk_app_account_app REFERENCES dbo.app (app_id),
-    external_id NVARCHAR(100) NOT NULL,
+    account_id NVARCHAR(100) NOT NULL,
     user_name NVARCHAR(256) NOT NULL,
     person_id INT NULL CONSTRAINT fk_app_account_person REFERENCES dbo.person (person_id),
     is_active BIT NOT NULL,
     roles NVARCHAR(MAX) NOT NULL CONSTRAINT df_app_account_roles DEFAULT N'[]'
         CONSTRAINT ck_app_account_roles_json CHECK (ISJSON(roles) = 1),
     last_seen_at DATETIME2(3) NOT NULL,
-    CONSTRAINT uq_app_account_app_external UNIQUE (app_id, external_id)
+    CONSTRAINT uq_app_account_app_account UNIQUE (app_id, account_id)
 );
 
 CREATE INDEX ix_app_account_person ON dbo.app_account (person_id);
@@ -155,8 +158,11 @@ CREATE TABLE dbo.provisioning_operation (
     created_at DATETIME2(3) NOT NULL CONSTRAINT df_provisioning_operation_created_at DEFAULT SYSUTCDATETIME(),
     updated_at DATETIME2(3) NOT NULL CONSTRAINT df_provisioning_operation_updated_at DEFAULT SYSUTCDATETIME(),
     completed_at DATETIME2(3) NULL,
+    -- An operation from an event always carries the person and HR version, so the
+    -- ordering check (ADR 0006) can see it.
     CONSTRAINT ck_provisioning_operation_event_origin CHECK (
-        (origin = N'event' AND event_id IS NOT NULL) OR (origin = N'reconciliation' AND event_id IS NULL))
+        (origin = N'event' AND event_id IS NOT NULL AND person_id IS NOT NULL AND hr_version IS NOT NULL)
+        OR (origin = N'reconciliation' AND event_id IS NULL))
 );
 
 CREATE UNIQUE INDEX uq_provisioning_operation_event_app
@@ -210,6 +216,10 @@ CREATE TABLE dbo.reconciliation_finding (
 CREATE INDEX ix_reconciliation_finding_key
     ON dbo.reconciliation_finding (finding_type, subject_key, app_id, resolution);
 CREATE INDEX ix_reconciliation_finding_resolution ON dbo.reconciliation_finding (resolution, detected_at DESC);
+-- Two overlapping runs can never open the same finding twice. app_id is NULL for
+-- directory findings, and SQL Server treats NULLs as equal in a unique index.
+CREATE UNIQUE INDEX uq_reconciliation_finding_open
+    ON dbo.reconciliation_finding (finding_type, subject_key, app_id) WHERE resolution = N'open';
 
 -- Append-only audit trail. No foreign keys on purpose: writing the audit record
 -- must never fail because of the state of another table.

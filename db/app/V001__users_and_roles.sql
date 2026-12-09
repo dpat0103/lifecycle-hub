@@ -22,7 +22,9 @@ CREATE TABLE dbo.users (
 )
 WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.users_history));
 
-CREATE INDEX ix_users_external_id ON dbo.users (external_id);
+-- One account per provisioned person. NULL is allowed for accounts created
+-- inside the app itself, which is how orphans arise.
+CREATE UNIQUE INDEX uq_users_external_id ON dbo.users (external_id) WHERE external_id IS NOT NULL;
 
 CREATE TABLE dbo.user_roles (
     user_id UNIQUEIDENTIFIER NOT NULL CONSTRAINT fk_user_roles_user REFERENCES dbo.users (id),
