@@ -133,5 +133,65 @@ function Wait-HttpOk {
     throw "$Name did not become ready at $Uri within $TimeoutSeconds seconds."
 }
 
+function Start-LocalComponent {
+    <#
+    .SYNOPSIS
+        Starts one component (app, hub, HR simulator) in the background, logging to
+        .local/<name>.log and recording its process ID in .local/<name>.pid.
+    .DESCRIPTION
+        Returns once the health URL answers. If a recorded process is still
+        running, the component is assumed to be up and is left alone.
+    #>
+    param(
+        [Parameter(Mandatory)] [string] $Name,
+        [Parameter(Mandatory)] [string] $FilePath,
+        [string[]] $ArgumentList = @(),
+        [Parameter(Mandatory)] [string] $WorkingDirectory,
+        [Parameter(Mandatory)] [string] $HealthUri,
+        [int] $TimeoutSeconds = 120
+    )
+    $pidFile = Join-Path $env:LOCAL_STATE_DIR "$Name.pid"
+    if (Get-LocalComponentProcess -Name $Name) {
+        Write-Host "$Name is already running."
+        return
+    }
+    $process = Start-Process -FilePath $FilePath -ArgumentList $ArgumentList -WorkingDirectory $WorkingDirectory `
+        -RedirectStandardOutput (Join-Path $env:LOCAL_STATE_DIR "$Name.log") `
+        -RedirectStandardError (Join-Path $env:LOCAL_STATE_DIR "$Name.err.log") `
+        -NoNewWindow -PassThru
+    Set-Content -Path $pidFile -Value $process.Id
+    try {
+        Wait-HttpOk -Uri $HealthUri -Name $Name -TimeoutSeconds $TimeoutSeconds
+    }
+    catch {
+        Stop-LocalComponent -Name $Name
+        throw "$Name did not start. See .local/$Name.log and .local/$Name.err.log. $_"
+    }
+}
+
+function Get-LocalComponentProcess {
+    <# The running process recorded for a component, or nothing. #>
+    param([Parameter(Mandatory)] [string] $Name)
+    $pidFile = Join-Path $env:LOCAL_STATE_DIR "$Name.pid"
+    if (-not (Test-Path $pidFile)) { return $null }
+    $recorded = [int](Get-Content $pidFile -Raw)
+    return Get-Process -Id $recorded -ErrorAction SilentlyContinue
+}
+
+function Stop-LocalComponent {
+    <# Stops a component started by Start-LocalComponent, including child processes. #>
+    param([Parameter(Mandatory)] [string] $Name)
+    $process = Get-LocalComponentProcess -Name $Name
+    if ($process) {
+        # Kill(true) ends the whole process tree, which matters for launchers such
+        # as func.cmd that start the real host as a child process.
+        $process.Kill($true)
+        $process.WaitForExit(10000) | Out-Null
+        Write-Host "Stopped $Name."
+    }
+    Remove-Item -Path (Join-Path $env:LOCAL_STATE_DIR "$Name.pid") -ErrorAction SilentlyContinue
+}
+
 Export-ModuleMember -Function Get-RepoRoot, Import-LocalEnvironment, Get-OdbcConnectionString,
-    Get-PythonPath, Invoke-ContainerSql, Wait-HttpOk
+    Get-PythonPath, Invoke-ContainerSql, Wait-HttpOk, Start-LocalComponent, Get-LocalComponentProcess,
+    Stop-LocalComponent
