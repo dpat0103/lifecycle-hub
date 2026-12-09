@@ -1,0 +1,46 @@
+# Tool configuration for the Python side of Lifecycle Hub (the hub in /hub and,
+# later, the synthetic HR data generator in /tools). Runtime dependencies for the
+# Azure Functions app will live in hub/requirements.txt, which is what the
+# Functions host installs. Development tools are pinned in requirements-dev.txt.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["hub"]
+# Ruff also formats code blocks inside Markdown by default. The docs are owned by
+# people, not the formatter, so keep ruff to Python files only.
+include = ["*.py", "*.pyi"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # import sorting
+    "N",   # naming conventions
+    "UP",  # modern Python syntax for the target version
+    "B",   # likely bugs (bugbear)
+    "SIM", # simplifications
+    "D",   # docstrings: the brief requires module and public API docstrings
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Test names already say what they check; docstrings there would restate them.
+"**/tests/**" = ["D"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["hub"]
+mypy_path = "hub"
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["hub/tests"]
+# hub/ is the Azure Functions app root, so code there imports "core.x", not "hub.core.x".
+pythonpath = ["hub"]
+addopts = ["--strict-markers", "--strict-config"]
+xfail_strict = true
