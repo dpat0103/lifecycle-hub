@@ -36,6 +36,8 @@ mypy
 pytest
 ```
 
+Until the first Python tests arrive (Phase 1, task T6), `pytest` reports that no tests were collected and exits with code 5. That is expected.
+
 **C# app checks**, from the repository root:
 
 ```powershell

@@ -28,8 +28,9 @@ select = [
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-# Test names already say what they check; docstrings there would restate them.
-"**/tests/**" = ["D"]
+# Test names already say what they check, so test classes and functions need no
+# docstrings. Module docstrings are still required, as everywhere else.
+"**/tests/**" = ["D101", "D102", "D103", "D107"]
 
 [tool.mypy]
 python_version = "3.12"
