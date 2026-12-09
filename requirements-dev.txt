@@ -1,6 +1,8 @@
-# Development tools for the Python hub, pinned so local runs and CI agree.
+# Development tools for the Python hub and tools, pinned so local runs and CI agree.
 # Install into the repo's virtual environment:
 #   python -m pip install -r requirements-dev.txt
+-r hub/requirements.txt
+-r tools/requirements.txt
 mypy==2.4.1
 pytest==9.2.0
 ruff==0.17.6

@@ -1,0 +1,6 @@
+# Runtime dependencies of the hub Azure Functions app. The Functions host
+# installs these on deployment, so keep them minimal and pinned.
+azure-functions==1.26.0    # Python v2 programming model for triggers and bindings
+azure-servicebus==7.15.0   # publishing lifecycle events and reading the dead-letter queue
+httpx==0.29.0              # SCIM client for downstream apps
+pyodbc==5.5.0              # SQL Server access for the hr and hub databases
