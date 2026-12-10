@@ -24,7 +24,7 @@ Option 1.
 | Finding | Action |
 |---|---|
 | `orphan_account` | report |
-| `missing_account` | report |
+| `missing_account` | report (includes an employed worker whose account is inactive) |
 | `directory_mismatch` | report (the directory is read-only, see AGENTS.md Section 9 item 8) |
 | `role_drift` | auto-remediate through SCIM |
 | `leaver_active` | auto-remediate through SCIM |
@@ -39,4 +39,5 @@ Drift and active leavers have one correct answer that HR already states, so fixi
 ## Consequences
 
 * Remediation goes through the same SCIM client as provisioning, so it is logged and audited the same way.
+* App accounts are matched to workers by externalId, and by userName only when the account has no externalId, so remediation can never act on someone else's account.
 * The policy lives in one table in `hub/core/reconciliation.py`, so changing it is a one-line change with a test.
