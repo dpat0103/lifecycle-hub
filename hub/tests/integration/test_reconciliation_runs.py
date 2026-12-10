@@ -11,6 +11,8 @@ import json
 import pytest
 
 from hrsim.actions import HrActions
+from lifecycle import hub_store, reconciler
+from lifecycle.db import held_lock
 from tests.integration.conftest import Harness
 
 pytestmark = pytest.mark.integration
@@ -173,3 +175,58 @@ def test_directory_mismatch_is_reported(harness: Harness, hr: HrActions) -> None
     assert hr.directory.remove(worker.work_email)
     result = harness.reconciler.run("manual")
     assert result.counts["directory_mismatch"] == 1
+
+
+def test_a_busy_person_does_not_stop_the_run(
+    harness: Harness, hr: HrActions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _in_sync(harness)
+    busy, other = _employed(hr)[:2]
+    for worker_id in (busy, other):
+        user = harness.app.by_external_id(worker_id)
+        assert user is not None
+        user.roles.add("tickets.admin")
+    busy_person = harness.scalar("SELECT person_id FROM dbo.person WHERE hr_worker_id = ?", busy)
+    monkeypatch.setattr(reconciler, "_PERSON_LOCK_TIMEOUT_MS", 200)
+
+    # The provisioner holds a person's lock while it retries an app that is down.
+    with held_lock(harness.hub_cs, f"person:{busy_person}"):
+        result = harness.reconciler.run("manual")
+
+    assert result.status == "succeeded"
+    assert result.counts["role_drift"] == 2
+    assert (result.remediated, result.remediation_failures) == (1, 1)
+    busy_user, other_user = harness.app.by_external_id(busy), harness.app.by_external_id(other)
+    assert busy_user is not None and other_user is not None
+    assert "tickets.admin" in busy_user.roles
+    assert "tickets.admin" not in other_user.roles
+    assert (
+        harness.scalar(
+            "SELECT resolution FROM dbo.reconciliation_finding f JOIN dbo.person p "
+            "ON p.person_id = f.person_id WHERE p.hr_worker_id = ?",
+            busy,
+        )
+        == "open"
+    )
+
+
+def test_operators_close_only_open_findings(harness: Harness, hr: HrActions) -> None:
+    _in_sync(harness)
+    harness.app.add_user("someone.else@example.test", external_id=None)
+    harness.reconciler.run("manual")
+    finding_id = _finding(harness, "orphan_account")[0]
+    connection = harness.connect()
+    try:
+        assert hub_store.resolve_finding(connection, int(str(finding_id)), "accepted", "known")
+        assert not hub_store.resolve_finding(
+            connection, int(str(finding_id)), "manually_resolved", None
+        )
+    finally:
+        connection.close()
+    assert (
+        harness.scalar(
+            "SELECT resolution_note FROM dbo.reconciliation_finding WHERE finding_id = ?",
+            finding_id,
+        )
+        == "known"
+    )

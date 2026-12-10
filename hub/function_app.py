@@ -157,9 +157,25 @@ def hr_file_dropped(blob: func.InputStream) -> None:
         raise RuntimeError(f"ingesting HR file {name} failed: {result.error}")
 
 
+def _cross_site_refusal(req: func.HttpRequest) -> func.HttpResponse | None:
+    """Refuse an operator POST that is not marked as JSON.
+
+    Locally the Functions host checks no keys, so any web page open in the
+    browser could otherwise send these requests. A browser only sends a JSON
+    content type cross-site after a CORS preflight, which the hub never
+    approves, so requiring it blocks that. Scripts and the console send it.
+    """
+    content_type = (req.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+    if content_type != "application/json":
+        return _json({"error": "send Content-Type: application/json"}, 415)
+    return None
+
+
 @app.route(route="api/ingest/run", methods=["POST"])
 def ingest_now(req: func.HttpRequest) -> func.HttpResponse:
     """Run HR database ingest now instead of waiting for the timer."""
+    if refusal := _cross_site_refusal(req):
+        return refusal
     result = _ingest_service().run_database()
     return _json(result.as_dict(), 500 if result.status == "failed" else 200)
 
@@ -225,9 +241,16 @@ def reconciliation_timer(timer: func.TimerRequest) -> None:
 @app.route(route="api/reconciliation/run", methods=["POST"])
 def reconcile_now(req: func.HttpRequest) -> func.HttpResponse:
     """Run reconciliation now instead of waiting for the timer."""
+    if refusal := _cross_site_refusal(req):
+        return refusal
     result = _reconciler().run("manual")
     status_code = {"failed": 500, "skipped": 409}.get(result.status, 200)
-    return _json(result.as_dict(), status_code)
+    body = result.as_dict()
+    if result.status == "failed":
+        body["error"] = "; ".join(result.errors) or "reconciliation failed"
+    elif result.status == "skipped":
+        body["error"] = "another reconciliation run is in progress"
+    return _json(body, status_code)
 
 
 @app.route(route="api/findings/{finding_id:int}/{action}", methods=["POST"])
@@ -238,6 +261,8 @@ def resolve_finding(req: func.HttpRequest) -> func.HttpResponse:
     finding accepted instead of opening it again; ``resolve`` means it was fixed
     outside the hub. The body may carry ``{"note": "..."}``, kept with the finding.
     """
+    if refusal := _cross_site_refusal(req):
+        return refusal
     finding_id = int(req.route_params["finding_id"])
     resolution = {"accept": "accepted", "resolve": "manually_resolved"}.get(
         req.route_params["action"]
@@ -284,6 +309,8 @@ def redeliver_event(req: func.HttpRequest) -> func.HttpResponse:
     idempotency. With ``?retry_failed=true`` failed and dead-lettered operations
     are made pending first, so the fixed cause can be retried.
     """
+    if refusal := _cross_site_refusal(req):
+        return refusal
     event_id = int(req.route_params["event_id"])
     retry_failed = req.params.get("retry_failed", "").lower() == "true"
     with connect(_settings().hub_sql_connection) as connection:

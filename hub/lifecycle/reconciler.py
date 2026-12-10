@@ -80,6 +80,11 @@ class ReconciliationResult:
         return asdict(self)
 
 
+# How long a fix waits for a person the provisioner is working on. Short, because
+# the provisioner can hold the lock for a whole delivery while an app is down.
+_PERSON_LOCK_TIMEOUT_MS = 10_000
+
+
 class Reconciler:
     """Runs reconciliation across every active app and the directory."""
 
@@ -262,11 +267,17 @@ class Reconciler:
             "finding_type": finding.finding_type.value,
         }
         try:
-            with held_lock(self._hub, f"person:{person_id}"), self._client_factory(app) as client:
+            with (
+                held_lock(self._hub, f"person:{person_id}", _PERSON_LOCK_TIMEOUT_MS),
+                self._client_factory(app) as client,
+            ):
                 applied = apply_desired_state(
                     client, person_payload(record), desired, result.correlation_id
                 )
-        except ScimError as error:
+        except (ScimError, LockTimeoutError) as error:
+            # A busy person (the provisioner holds their lock while it retries an
+            # app that is down) must not stop the rest of the run: this finding
+            # stays open and the next run tries again.
             result.remediation_failures += 1
             with connect(self._hub) as connection:
                 hub_store.insert_remediation_operation(
