@@ -1,12 +1,13 @@
-# Tool configuration for the Python side of Lifecycle Hub (the hub in /hub and,
-# later, the synthetic HR data generator in /tools). Runtime dependencies for the
-# Azure Functions app will live in hub/requirements.txt, which is what the
-# Functions host installs. Development tools are pinned in requirements-dev.txt.
+# Tool configuration for the Python side of Lifecycle Hub: the hub in /hub and the
+# developer tools in /tools (simulated HR system, smoke check, scenarios). Runtime
+# dependencies for the Azure Functions app live in hub/requirements.txt, which is
+# what the Functions host installs; tools/requirements.txt covers /tools.
+# Development tools are pinned in requirements-dev.txt.
 
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-src = ["hub"]
+src = ["hub", "tools"]
 # Ruff also formats code blocks inside Markdown by default. The docs are owned by
 # people, not the formatter, so keep ruff to Python files only.
 include = ["*.py", "*.pyi"]
@@ -35,13 +36,21 @@ convention = "google"
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["hub"]
-mypy_path = "hub"
+files = ["hub", "tools"]
+mypy_path = ["hub", "tools"]
 explicit_package_bases = true
 
 [tool.pytest.ini_options]
-testpaths = ["hub/tests"]
+testpaths = ["hub/tests", "tools/tests"]
 # hub/ is the Azure Functions app root, so code there imports "core.x", not "hub.core.x".
-pythonpath = ["hub"]
+# tools/ holds top-level packages (hrsim, scenarios, devstack) imported the same way.
+pythonpath = ["hub", "tools"]
 addopts = ["--strict-markers", "--strict-config"]
 xfail_strict = true
+
+# pyodbc ships its stubs as a loose top-level pyodbc.pyi, which mypy does not
+# discover in site-packages (PEP 561 needs a package or a -stubs distribution).
+# Database access is kept in a few small modules, so the untyped surface is small.
+[[tool.mypy.overrides]]
+module = ["pyodbc"]
+ignore_missing_imports = true

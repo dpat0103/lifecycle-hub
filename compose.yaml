@@ -1,0 +1,57 @@
+# Local stack for Lifecycle Hub: the same engines the system uses in Azure.
+# Start it with `pwsh scripts/dev-up.ps1`, which also creates the databases.
+# Nothing here is persisted to a volume, so `pwsh scripts/dev-reset.ps1` always
+# starts from an empty state. Passwords come from the uncommitted .env file.
+name: lifecycle-hub
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      MSSQL_PID: Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      # The migration runner applies the scripts from here with the sqlcmd that
+      # ships in the image, so the host needs no SQL client.
+      - ./db:/db:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q \"SELECT 1\" > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    command: azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0 --skipApiVersionCheck --loose
+    ports:
+      - "10000:10000"
+      - "10001:10001"
+      - "10002:10002"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(10000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  servicebus:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+    # The emulator keeps its own state in SQL Server. It shares our SQL Server
+    # container to save memory; its databases are separate from hr, hub and app.
+    # The image has no shell, so its health is checked from the host by dev-up.
+    environment:
+      SQL_SERVER: sqlserver
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      ACCEPT_EULA: "Y"
+      SQL_WAIT_INTERVAL: "5"
+    volumes:
+      - ./infra/local/servicebus-config.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro
+    ports:
+      - "5672:5672"
+      - "5300:5300"
+    depends_on:
+      sqlserver:
+        condition: service_healthy

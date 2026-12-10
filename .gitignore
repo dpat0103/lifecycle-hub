@@ -38,3 +38,6 @@ __queuestorage__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local runtime state written by the scripts (fake directory, process IDs, logs)
+.local/
