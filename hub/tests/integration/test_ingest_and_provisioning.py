@@ -7,96 +7,21 @@ ordering, retries and dead-lettering.
 
 from __future__ import annotations
 
-import os
-from collections.abc import Iterator
 from pathlib import Path
 
 import pyodbc
 import pytest
 
 from hrsim.actions import HrActions
-from hrsim.directory import FakeDirectoryFile
-from hrsim.hr_database import HrDatabase
 from lifecycle import hub_store
 from lifecycle.audit_writer import record_event
 from lifecycle.directory import FakeDirectory
 from lifecycle.directory_sync import link_person
-from lifecycle.events import LifecycleEventMessage
-from lifecycle.hr_source import HrDatabaseReader
-from lifecycle.ingest import HrIngestService
-from lifecycle.provisioner import Provisioner, ProvisioningRetryError
-from tests.fakes import FakePublisher, FakeScimApp
+from lifecycle.provisioner import ProvisioningRetryError
+from tests.fakes import FakeScimApp
+from tests.integration.conftest import Harness
 
 pytestmark = pytest.mark.integration
-
-_OPERATIONAL_TABLES = (
-    "reconciliation_finding", "reconciliation_run", "audit_entry", "provisioning_operation",
-    "app_account", "lifecycle_event", "hr_ingest_rejection", "hr_ingest_batch", "person",
-)  # fmt: skip
-
-
-@pytest.fixture
-def hub_cs() -> Iterator[str]:
-    connection_string = os.environ.get("TEST_HUB_SQL_CONNECTION")
-    if not connection_string:
-        pytest.skip("TEST_HUB_SQL_CONNECTION is not set; run scripts/test-integration.ps1")
-    connection = pyodbc.connect(connection_string, autocommit=True)
-    try:
-        for table in _OPERATIONAL_TABLES:
-            connection.execute(f"DELETE FROM dbo.{table}")
-    finally:
-        connection.close()
-    yield connection_string
-
-
-@pytest.fixture
-def hr_cs() -> str:
-    connection_string = os.environ.get("TEST_HR_SQL_CONNECTION")
-    if not connection_string:
-        pytest.skip("TEST_HR_SQL_CONNECTION is not set; run scripts/test-integration.ps1")
-    return connection_string
-
-
-@pytest.fixture
-def hr(hr_cs: str, tmp_path: Path) -> HrActions:
-    actions = HrActions(HrDatabase(hr_cs), FakeDirectoryFile(tmp_path / "dir.json"))
-    actions.seed(8, seed=11)
-    return actions
-
-
-class Harness:
-    def __init__(self, hub_cs: str, hr_cs: str) -> None:
-        self.hub_cs = hub_cs
-        self.publisher = FakePublisher()
-        self.app = FakeScimApp()
-        self.ingest = HrIngestService(hub_cs, HrDatabaseReader(hr_cs), self.publisher)
-        self.provisioner = Provisioner(
-            hub_cs, self.app.client, max_delivery_count=3, retry_delays_seconds=(0, 0),
-            sleep=lambda _: None,
-        )  # fmt: skip
-
-    def take_messages(self) -> list[LifecycleEventMessage]:
-        messages, self.publisher.messages = self.publisher.messages, []
-        return messages
-
-    def deliver_all(self) -> None:
-        for message in self.take_messages():
-            self.provisioner.handle(message, delivery_count=1)
-
-    def connect(self) -> pyodbc.Connection:
-        return pyodbc.connect(self.hub_cs, autocommit=True)
-
-    def scalar(self, sql: str, *params: object) -> object:
-        connection = self.connect()
-        try:
-            return connection.execute(sql, *params).fetchone()[0]
-        finally:
-            connection.close()
-
-
-@pytest.fixture
-def harness(hub_cs: str, hr_cs: str, hr: HrActions) -> Harness:
-    return Harness(hub_cs, hr_cs)
 
 
 def test_joiners_are_recorded_published_and_provisioned(harness: Harness, hr: HrActions) -> None:
@@ -282,7 +207,7 @@ def test_audit_writer_records_each_event_once(harness: Harness) -> None:
 def test_directory_sync_links_the_person(harness: Harness, tmp_path: Path) -> None:
     harness.ingest.run_database()
     [message, *_] = harness.take_messages()
-    directory = FakeDirectory(tmp_path / "dir.json")
+    directory = FakeDirectory(tmp_path / "directory.json")
     object_id = link_person(harness.hub_cs, directory, message)
     assert object_id is not None
     assert (

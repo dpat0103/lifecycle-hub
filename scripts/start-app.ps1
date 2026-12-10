@@ -27,17 +27,21 @@ $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:ASPNETCORE_URLS = $env:APP_BASE_URL
 $env:Scim__DevAuth__Token = $env:SCIM_DEV_TOKEN
 
-dotnet build (Join-Path $root 'app') --nologo -v quiet
+# The app runs from its own copy in .local/app-run, not from app/bin, so building
+# or testing the solution while the app is running does not fail on a locked DLL.
+Stop-LocalComponent -Name 'app'
+$runDirectory = Join-Path $env:LOCAL_STATE_DIR 'app-run'
+dotnet publish (Join-Path $root 'app') --nologo -v quiet -c Debug -o $runDirectory
 if ($LASTEXITCODE -ne 0) { throw 'Building the Downstream App failed.' }
-# Running the built DLL directly (rather than "dotnet run") gives one process, so
-# its recorded process ID is the app itself and stopping it is reliable.
-$dll = Join-Path $root 'app' 'bin' 'Debug' 'net10.0' 'LifecycleHub.DownstreamApp.dll'
+# Running the DLL directly (rather than "dotnet run") gives one process, so its
+# recorded process ID is the app itself and stopping it is reliable.
+$dll = Join-Path $runDirectory 'LifecycleHub.DownstreamApp.dll'
 
 if ($Background) {
     Start-LocalComponent -Name 'app' -FilePath 'dotnet' -ArgumentList @("`"$dll`"") `
-        -WorkingDirectory (Join-Path $root 'app') -HealthUri "$($env:APP_BASE_URL)/health"
+        -WorkingDirectory $runDirectory -HealthUri "$($env:APP_BASE_URL)/health"
 }
 else {
-    Set-Location (Join-Path $root 'app')
+    Set-Location $runDirectory
     dotnet $dll
 }
