@@ -1,0 +1,243 @@
+"""The hub's Azure Functions: HR ingest, event consumers and operator endpoints.
+
+Each function is a thin adapter: it reads its trigger, calls a service in
+``lifecycle`` and maps the outcome to the trigger's way of succeeding or failing.
+The services hold the logic, so they can be tested without the Functions host.
+
+Locally every value comes from .env through scripts/start-hub.ps1. Function keys
+are not checked by the local host; in Azure the operator endpoints need one.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from functools import cache
+from typing import Any
+
+import azure.functions as func
+
+from lifecycle import hub_store
+from lifecycle.audit_writer import record_event
+from lifecycle.db import connect
+from lifecycle.directory import FakeDirectory
+from lifecycle.directory_sync import link_person
+from lifecycle.events import InvalidMessageError, LifecycleEventMessage, is_smoke_message
+from lifecycle.hr_source import HrDatabaseReader
+from lifecycle.hub_store import AppRow
+from lifecycle.ingest import HrIngestService
+from lifecycle.provisioner import Provisioner
+from lifecycle.publisher import ServiceBusEventPublisher
+from lifecycle.scim_client import ScimClient
+from lifecycle.settings import Settings
+
+app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+_LOGGER = logging.getLogger("lifecycle.functions")
+logging.getLogger("lifecycle").setLevel(logging.INFO)
+
+
+@cache
+def _settings() -> Settings:
+    return Settings.from_environment()
+
+
+def _ingest_service() -> HrIngestService:
+    settings = _settings()
+    return HrIngestService(
+        settings.hub_sql_connection,
+        HrDatabaseReader(settings.hr_sql_connection),
+        ServiceBusEventPublisher(settings.servicebus_connection, settings.lifecycle_topic),
+    )
+
+
+def _scim_client(target: AppRow) -> ScimClient:
+    # TODO(owner): Phase 2 replaces the dev token with an Entra token per app (ADR 0011).
+    settings = _settings()
+    return ScimClient(target.scim_base_url, settings.scim_dev_token, settings.scim_timeout_seconds)
+
+
+def _provisioner() -> Provisioner:
+    settings = _settings()
+    return Provisioner(
+        settings.hub_sql_connection,
+        _scim_client,
+        settings.max_delivery_count,
+        settings.retry_delays_seconds,
+    )
+
+
+def _event_message(
+    message: func.ServiceBusMessage, subscription: str
+) -> LifecycleEventMessage | None:
+    """The lifecycle event in a delivered message, or None for a smoke-check message.
+
+    Raises:
+        InvalidMessageError: If the message is not a lifecycle event. Raising
+            sends it back, and after MaxDeliveryCount it reaches the dead-letter
+            queue, where an operator can see it, instead of vanishing.
+    """
+    properties = getattr(message, "application_properties", None) or getattr(
+        message, "user_properties", None
+    )
+    if is_smoke_message(properties):
+        return None
+    try:
+        return LifecycleEventMessage.from_json(message.get_body().decode("utf-8"))
+    except (InvalidMessageError, UnicodeDecodeError) as error:
+        _LOGGER.error(
+            "message %s on %s is not a lifecycle event: %s", message.message_id, subscription, error
+        )
+        if int(message.delivery_count or 1) == 1:
+            try:
+                with connect(_settings().hub_sql_connection) as connection:
+                    hub_store.add_audit(
+                        connection,
+                        component=subscription,
+                        action="malformed_message",
+                        correlation_id=_uuid_or_none(message.correlation_id),
+                        details={"message_id": message.message_id, "error": str(error)},
+                    )
+            except Exception:
+                _LOGGER.exception("could not record the malformed message")
+        raise InvalidMessageError(str(error)) from error
+
+
+def _uuid_or_none(value: str | None) -> str | None:
+    try:
+        return str(uuid.UUID(value)) if value else None
+    except ValueError:
+        return None
+
+
+def _json(body: Any, status_code: int = 200) -> func.HttpResponse:
+    return func.HttpResponse(
+        json.dumps(body, default=str), status_code=status_code, mimetype="application/json"
+    )
+
+
+# --- HR ingest ---------------------------------------------------------------
+
+
+@app.timer_trigger(
+    arg_name="timer", schedule="%HR_INGEST_SCHEDULE%", run_on_startup=False, use_monitor=False
+)
+def hr_ingest_timer(timer: func.TimerRequest) -> None:
+    """Read the HR database and publish any changes."""
+    result = _ingest_service().run_database()
+    if result.status == "failed":
+        _LOGGER.error("HR database ingest failed: %s", result.error)
+
+
+@app.blob_trigger(
+    arg_name="blob", path="%HR_DROP_CONTAINER%/{name}", connection="STORAGE_CONNECTION"
+)
+def hr_file_dropped(blob: func.InputStream) -> None:
+    """Ingest a nightly HR file dropped in the container."""
+    name = (blob.name or "unnamed").rsplit("/", 1)[-1]
+    result = _ingest_service().run_file(name, blob.read())
+    _LOGGER.info("HR file %s: %s", name, json.dumps(result.as_dict()))
+    if result.status == "failed" and result.retryable:
+        # Raising makes the host try the file again, and after five failures move
+        # it to the poison queue, instead of marking it done while unprocessed.
+        raise RuntimeError(f"ingesting HR file {name} failed: {result.error}")
+
+
+@app.route(route="api/ingest/run", methods=["POST"])
+def ingest_now(req: func.HttpRequest) -> func.HttpResponse:
+    """Run HR database ingest now instead of waiting for the timer."""
+    result = _ingest_service().run_database()
+    return _json(result.as_dict(), 500 if result.status == "failed" else 200)
+
+
+# --- Lifecycle event consumers -----------------------------------------------
+
+
+@app.service_bus_topic_trigger(
+    arg_name="message",
+    topic_name="%LIFECYCLE_TOPIC%",
+    subscription_name="app-provisioner",
+    connection="SERVICEBUS_CONNECTION",
+)
+def app_provisioner(message: func.ServiceBusMessage) -> None:
+    """Apply a lifecycle event to every downstream app.
+
+    Raising abandons the message, so Service Bus redelivers it; after the
+    subscription's MaxDeliveryCount it moves to the dead-letter queue.
+    """
+    event = _event_message(message, "app-provisioner")
+    if event is not None:
+        _provisioner().handle(event, int(message.delivery_count or 1))
+
+
+@app.service_bus_topic_trigger(
+    arg_name="message",
+    topic_name="%LIFECYCLE_TOPIC%",
+    subscription_name="audit-writer",
+    connection="SERVICEBUS_CONNECTION",
+)
+def audit_writer(message: func.ServiceBusMessage) -> None:
+    """Record a lifecycle event in the audit trail."""
+    event = _event_message(message, "audit-writer")
+    if event is not None:
+        record_event(_settings().hub_sql_connection, event)
+
+
+@app.service_bus_topic_trigger(
+    arg_name="message",
+    topic_name="%LIFECYCLE_TOPIC%",
+    subscription_name="directory-sync",
+    connection="SERVICEBUS_CONNECTION",
+)
+def directory_sync(message: func.ServiceBusMessage) -> None:
+    """Link the event's person to their directory account."""
+    event = _event_message(message, "directory-sync")
+    settings = _settings()
+    if event is not None and settings.fake_directory_path is not None:
+        link_person(settings.hub_sql_connection, FakeDirectory(settings.fake_directory_path), event)
+
+
+# --- Operator endpoints ------------------------------------------------------
+
+
+@app.route(route="api/health", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+def health(req: func.HttpRequest) -> func.HttpResponse:
+    """Whether the hub is running and can reach its database."""
+    try:
+        with connect(_settings().hub_sql_connection) as connection:
+            connection.execute("SELECT 1").fetchone()
+    except Exception as error:
+        _LOGGER.exception("health check failed")
+        return _json({"status": "unhealthy", "error": type(error).__name__}, 503)
+    return _json({"status": "ok"})
+
+
+@app.route(route="api/events/{event_id:int}/redeliver", methods=["POST"])
+def redeliver_event(req: func.HttpRequest) -> func.HttpResponse:
+    """Publish a recorded event again.
+
+    Succeeded operations are never repeated, so this is safe to use to show
+    idempotency. With ``?retry_failed=true`` failed and dead-lettered operations
+    are made pending first, so the fixed cause can be retried.
+    """
+    event_id = int(req.route_params["event_id"])
+    retry_failed = req.params.get("retry_failed", "").lower() == "true"
+    with connect(_settings().hub_sql_connection) as connection:
+        event = hub_store.get_event(connection, event_id)
+        if event is None:
+            return _json({"error": f"event {event_id} not found"}, 404)
+        reset = hub_store.reset_operations_for_retry(connection, event_id) if retry_failed else 0
+        hub_store.add_audit(
+            connection,
+            component="operator",
+            action="event_redelivered",
+            correlation_id=event.correlation_id,
+            person_id=event.person_id,
+            event_id=event_id,
+            details={"retry_failed": retry_failed, "operations_reset": reset},
+        )
+    settings = _settings()
+    ServiceBusEventPublisher(settings.servicebus_connection, settings.lifecycle_topic).publish(
+        [LifecycleEventMessage.from_event(event)]
+    )
+    return _json({"event_id": event_id, "redelivered": True, "operations_reset": reset})

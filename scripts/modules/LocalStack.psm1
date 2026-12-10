@@ -71,6 +71,10 @@ function Set-DerivedSettings {
     $env:HRSIM_BASE_URL = "http://localhost:$($env:HRSIM_PORT)"
     $env:LOCAL_STATE_DIR = Join-Path $Root '.local'
     $env:FAKE_DIRECTORY_PATH = Join-Path $Root '.local' 'fake-directory.json'
+    # Timer schedules (NCRONTAB with seconds). Frequent locally so changes show up
+    # quickly in a demo; .env can override them.
+    if (-not $env:HR_INGEST_SCHEDULE) { $env:HR_INGEST_SCHEDULE = '*/30 * * * * *' }
+    if (-not $env:RECONCILIATION_SCHEDULE) { $env:RECONCILIATION_SCHEDULE = '0 */15 * * * *' }
     $env:PYTHONPATH = (Join-Path $Root 'hub') + [IO.Path]::PathSeparator + (Join-Path $Root 'tools')
     New-Item -ItemType Directory -Force -Path $env:LOCAL_STATE_DIR | Out-Null
 }
