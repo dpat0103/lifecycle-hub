@@ -23,7 +23,9 @@ public static class RequestPipeline
             }
             context.Response.Headers[CorrelationHeader] = correlationId;
             var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("LifecycleHub.DownstreamApp.Request");
-            using (logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId }))
+            // A message-template scope prints as "CorrelationId:<id>" on the console and
+            // is still a structured CorrelationId property for Application Insights.
+            using (logger.BeginScope("CorrelationId:{CorrelationId}", correlationId))
             {
                 await next(context);
             }
