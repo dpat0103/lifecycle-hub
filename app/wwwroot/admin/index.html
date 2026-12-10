@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>App admin · Downstream App</title>
+  <link rel="stylesheet" href="/admin/lifecycle.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>Downstream App</h1>
+    <span class="tag">Admin page (local development only)</span>
+  </header>
+  <main>
+    <section class="panel">
+      <h2>Changes made here bypass the hub</h2>
+      <p class="hint">
+        This is the app's own admin page. Granting a role, removing one, disabling an account or
+        creating a local account here is an out-of-band change, exactly what reconciliation must
+        find: role drift and active leavers are fixed automatically, other findings are reported.
+      </p>
+      <form class="row" id="create-form">
+        <label class="field">New local account (no HR record) <input name="userName" maxlength="256" placeholder="contractor@example.test" required></label>
+        <button type="submit">Create local account</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="row" style="justify-content: space-between">
+        <h2>Users</h2>
+        <div class="row">
+          <input id="filter" type="search" placeholder="Filter by user name or worker ID" aria-label="Filter users">
+          <button class="quiet" id="refresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <div id="users"></div>
+    </section>
+
+    <section class="panel" id="history-panel" hidden>
+      <h2 id="history-title">History</h2>
+      <p class="hint">From the app's temporal tables: every version of the account and every role it held.</p>
+      <div id="history"></div>
+    </section>
+  </main>
+  <script src="/admin/lifecycle.js"></script>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>
