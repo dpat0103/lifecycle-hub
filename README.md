@@ -20,7 +20,31 @@ Python (Azure Functions) for the hub, C# and ASP.NET Core for the downstream app
 
 ## Running it locally
 
-Setup instructions will be added as Phase 1 progresses.
+Full setup instructions will be added as Phase 1 progresses. What works today:
+
+**Prerequisites:** Python 3.12, the .NET 10 SDK (pinned in `global.json`), PowerShell 7 and Git.
+
+**Python hub checks**, from the repository root:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+ruff check
+ruff format --check
+mypy
+pytest
+```
+
+Until the first Python tests arrive (Phase 1, task T6), `pytest` reports that no tests were collected and exits with code 5. That is expected.
+
+**C# app checks**, from the repository root:
+
+```powershell
+dotnet build
+dotnet test
+dotnet format --verify-no-changes
+```
 
 ## Documentation
 

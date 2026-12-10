@@ -11,5 +11,10 @@ indent_size = 2
 [*.{py,cs}]
 indent_size = 4
 
+[*.cs]
+# One namespace per file, declared without braces, keeps nesting shallow.
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_sort_system_directives_first = true
+
 [*.md]
 trim_trailing_whitespace = false
