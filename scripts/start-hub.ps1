@@ -28,8 +28,11 @@ $func = Get-Command func -CommandType Application -ErrorAction SilentlyContinue 
 if (-not $func) { throw 'Azure Functions Core Tools (func) is not installed. See README.md.' }
 
 # Run the Python worker with the virtual environment's Python, which has the hub's
-# requirements. Without this setting the host may pick another Python on PATH.
+# requirements. On Windows the host starts the worker through the "py" launcher,
+# which picks the system Python unless a virtual environment is active, so make
+# it active (VIRTUAL_ENV) and also name the executable in local.settings.json.
 $python = Get-PythonPath
+$env:VIRTUAL_ENV = Join-Path $root '.venv'
 $env:languageWorkers__python__defaultExecutablePath = $python
 $env:PATH = (Split-Path $python -Parent) + [IO.Path]::PathSeparator + $env:PATH
 
@@ -38,6 +41,7 @@ $settings = [ordered]@{
     Values      = [ordered]@{
         FUNCTIONS_WORKER_RUNTIME = 'python'
         AzureWebJobsStorage      = 'UseDevelopmentStorage=true'
+        'languageWorkers:python:defaultExecutablePath' = $python
     }
     Host        = [ordered]@{ LocalHttpPort = [int]$env:HUB_PORT }
 }
