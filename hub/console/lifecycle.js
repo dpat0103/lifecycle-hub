@@ -37,9 +37,11 @@ function render(container, ...children) {
 /** Call a JSON API. Throws an Error with the server's message on failure. */
 async function api(path, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
-  if (body !== undefined) {
+  if (method !== "GET") {
+    // Every change is sent as JSON, even with nothing to say: the servers refuse
+    // other content types, which is what stops other websites from posting.
     options.headers["Content-Type"] = "application/json";
-    options.body = JSON.stringify(body);
+    options.body = JSON.stringify(body ?? {});
   }
   let response;
   try {

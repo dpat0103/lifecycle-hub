@@ -94,22 +94,27 @@ def overview(connection: pyodbc.Connection) -> dict[str, Any]:
     }
 
 
+_PEOPLE_SELECT = (
+    f"SELECT TOP ({_MAX_ROWS}) p.person_id, p.hr_worker_id, p.given_name, p.family_name, "
+    "p.user_principal_name, p.status, p.department, p.job_code, p.hr_version, "
+    "p.entra_object_id, p.updated_at, "
+    "(SELECT a.name AS app, aa.account_id, aa.is_active, JSON_QUERY(aa.roles) AS roles, "
+    # FOR JSON writes datetimes without a zone; mark them UTC like the other columns.
+    "CONVERT(VARCHAR(33), aa.last_seen_at, 127) + 'Z' AS last_seen_at "
+    "FROM dbo.app_account aa JOIN dbo.app a ON a.app_id = aa.app_id "
+    "WHERE aa.person_id = p.person_id FOR JSON PATH) AS accounts "
+    "FROM dbo.person p "
+)
+
+
 def people(connection: pyodbc.Connection, search: str | None) -> list[dict[str, Any]]:
     """People the hub knows, with their account in each app."""
     pattern = f"%{search.strip()}%" if search and search.strip() else "%"
     return _rows(
         connection.execute(
-            f"SELECT TOP ({_MAX_ROWS}) p.person_id, p.hr_worker_id, p.given_name, p.family_name, "
-            "p.user_principal_name, p.status, p.department, p.job_code, p.hr_version, "
-            "p.entra_object_id, p.updated_at, "
-            "(SELECT a.name AS app, aa.account_id, aa.is_active, JSON_QUERY(aa.roles) AS roles, "
-            # FOR JSON writes datetimes without a zone; mark them UTC like the other columns.
-            "CONVERT(VARCHAR(33), aa.last_seen_at, 127) + 'Z' AS last_seen_at "
-            "FROM dbo.app_account aa JOIN dbo.app a ON a.app_id = aa.app_id "
-            "WHERE aa.person_id = p.person_id FOR JSON PATH) AS accounts "
-            "FROM dbo.person p WHERE p.hr_worker_id LIKE ? OR p.given_name LIKE ? "
-            "OR p.family_name LIKE ? OR p.user_principal_name LIKE ? OR p.department LIKE ? "
-            "ORDER BY p.hr_worker_id",
+            _PEOPLE_SELECT
+            + "WHERE p.hr_worker_id LIKE ? OR p.given_name LIKE ? OR p.family_name LIKE ? "
+            "OR p.user_principal_name LIKE ? OR p.department LIKE ? ORDER BY p.hr_worker_id",
             pattern,
             pattern,
             pattern,
@@ -121,9 +126,9 @@ def people(connection: pyodbc.Connection, search: str | None) -> list[dict[str, 
 
 def person_detail(connection: pyodbc.Connection, hr_worker_id: str) -> dict[str, Any] | None:
     """Everything the hub knows about one person: state, events, operations, audit, findings."""
-    found = [
-        p for p in people(connection, hr_worker_id) if p["hr_worker_id"] == hr_worker_id.upper()
-    ]
+    found = _rows(
+        connection.execute(_PEOPLE_SELECT + "WHERE p.hr_worker_id = ?", hr_worker_id.upper())
+    )
     if not found:
         return None
     person = found[0]

@@ -15,11 +15,13 @@ import json
 import logging
 import os
 import re
+import threading
 from dataclasses import asdict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from hrsim.actions import HrActions
 from hrsim.nightly_file import BAD_ROW_KINDS
@@ -38,6 +40,10 @@ class ClientError(Exception):
 
 def make_handler(actions: HrActions) -> type[BaseHTTPRequestHandler]:
     """A request handler class bound to these HR actions."""
+    # The server answers each request on its own thread, but the HR actions
+    # read then write (the next worker number, the directory file), so changes
+    # are made one at a time.
+    write_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "hrsim"
@@ -47,6 +53,18 @@ def make_handler(actions: HrActions) -> type[BaseHTTPRequestHandler]:
 
         def do_GET(self) -> None:  # noqa: N802 - http.server naming
             path = self.path.split("?", 1)[0]
+            try:
+                self._get(path)
+            except Exception:
+                # Say what failed (usually the HR database), rather than dropping
+                # the connection, which the page would show as "not running".
+                _LOGGER.exception("request %s failed", path)
+                self._error(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    "reading HR failed; is the database running? See the hrsim log",
+                )
+
+        def _get(self, path: str) -> None:
             if path in ("/", "/index.html"):
                 self._file("index.html")
             elif path.startswith("/static/"):
@@ -76,7 +94,9 @@ def make_handler(actions: HrActions) -> type[BaseHTTPRequestHandler]:
             path = self.path.split("?", 1)[0]
             try:
                 body = self._body()
-                self._json(self._post(path, body))
+                with write_lock:
+                    result = self._post(path, body)
+                self._json(result)
             except ClientError as error:
                 self._error(HTTPStatus.BAD_REQUEST, str(error))
             except LookupError as error:
@@ -126,7 +146,8 @@ def make_handler(actions: HrActions) -> type[BaseHTTPRequestHandler]:
                     actions.set_leave(worker_id, on_leave=bool(body.get("on_leave", True)))
                 )
             if match := _DIRECTORY_ACTION.match(path):
-                upn = match.group(1).lower()
+                # The page percent-encodes the address (@ becomes %40).
+                upn = unquote(match.group(1)).lower()
                 if not actions.directory.set_enabled(upn, bool(body.get("enabled"))):
                     raise LookupError(f"no directory account {upn}")
                 return {"user_principal_name": upn, "account_enabled": bool(body.get("enabled"))}

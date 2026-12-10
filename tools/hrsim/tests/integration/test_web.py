@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -76,6 +78,25 @@ def test_errors_are_reported(client: httpx.Client) -> None:
 def test_directory_accounts_can_be_disabled(client: httpx.Client) -> None:
     account = client.get("/api/directory").json()[0]
     upn = account["user_principal_name"]
-    assert client.post(f"/api/directory/{upn}/enabled", json={"enabled": False}).status_code == 200
+    # The page percent-encodes the address, as encodeURIComponent does.
+    encoded = quote(upn, safe="")
+    assert "%40" in encoded
+    assert (
+        client.post(f"/api/directory/{encoded}/enabled", json={"enabled": False}).status_code == 200
+    )
     after = {a["user_principal_name"]: a for a in client.get("/api/directory").json()}
     assert after[upn]["account_enabled"] is False
+    assert client.post(f"/api/directory/{upn}/enabled", json={"enabled": True}).status_code == 200
+    after = {a["user_principal_name"]: a for a in client.get("/api/directory").json()}
+    assert after[upn]["account_enabled"] is True
+
+
+def test_concurrent_hires_get_distinct_worker_ids(client: httpx.Client) -> None:
+    def hire(_: int) -> str:
+        response = client.post("/api/hire", json={"department": "ENG", "job": "IC1"})
+        assert response.status_code == 200, response.text
+        return str(response.json()["worker_id"])
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        ids = list(pool.map(hire, range(6)))
+    assert len(set(ids)) == 6

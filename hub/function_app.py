@@ -436,10 +436,11 @@ def console_view(req: func.HttpRequest) -> func.HttpResponse:
             _LOGGER.exception("could not read the dead-letter queues")
             return _json({"error": f"could not read the dead-letter queues: {error}"}, 503)
     limit = _int_param(req, "limit")
+    health_targets: list[AppRow] = []
     with connect(settings.hub_sql_connection) as connection:
         if view == "overview":
             body: Any = console_queries.overview(connection)
-            body["app_health"] = _app_health(connection)
+            health_targets = hub_store.load_active_apps(connection)
         elif view == "people":
             body = console_queries.people(connection, req.params.get("q"))
         elif view == "events":
@@ -464,6 +465,10 @@ def console_view(req: func.HttpRequest) -> func.HttpResponse:
             body = console_queries.apps(connection)
         else:
             return _json({"error": f"unknown view {view}"}, 404)
+    if view == "overview":
+        # Checked after the database connection is closed: an app that hangs must
+        # not hold a hub connection for the length of the timeout.
+        body["app_health"] = _app_health(health_targets)
     return _json(body)
 
 
@@ -488,13 +493,16 @@ def console_trace(req: func.HttpRequest) -> func.HttpResponse:
 def resend_dead_letter(req: func.HttpRequest) -> func.HttpResponse:
     """Send a dead-lettered event again and remove it from the dead-letter queue.
 
-    Failed and dead-lettered operations are made pending first, because the
-    usual reason to resend is that the cause (an app outage) has been fixed.
+    For the provisioner's dead letters, failed and dead-lettered operations
+    are made pending first, because the usual reason to resend is that the
+    cause (an app outage) has been fixed.
     """
+    if refusal := _cross_site_refusal(req):
+        return refusal
     settings = _settings()
 
-    def republish(event_id: int) -> None:
-        if _redeliver(event_id, retry_failed=True) is None:
+    def republish(event_id: int, retry_failed: bool) -> None:
+        if _redeliver(event_id, retry_failed) is None:
             raise LookupError(f"event {event_id} is not recorded")
 
     try:
@@ -512,10 +520,10 @@ def resend_dead_letter(req: func.HttpRequest) -> func.HttpResponse:
     return _json({"resent": True, "message_id": req.route_params["message_id"]})
 
 
-def _app_health(connection: Any) -> list[dict[str, Any]]:
+def _app_health(targets: list[AppRow]) -> list[dict[str, Any]]:
     """Whether each app answers its health check, for the overview."""
     results = []
-    for target in hub_store.load_active_apps(connection):
+    for target in targets:
         url = f"{audit_base_url(target)}/health"
         try:
             response = httpx.get(url, timeout=3)

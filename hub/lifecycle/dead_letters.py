@@ -13,10 +13,17 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from azure.servicebus import ServiceBusClient, ServiceBusReceivedMessage, ServiceBusSubQueue
+from azure.servicebus import (
+    ServiceBusClient,
+    ServiceBusReceivedMessage,
+    ServiceBusReceiver,
+    ServiceBusSubQueue,
+)
 
 SUBSCRIPTIONS = ("app-provisioner", "audit-writer", "directory-sync")
 _PEEK_LIMIT = 100
+# The most dead-lettered messages one resend looks through.
+_SEARCH_LIMIT = 2000
 
 
 def _summary(subscription: str, message: ServiceBusReceivedMessage) -> dict[str, Any]:
@@ -61,7 +68,7 @@ def resend(
     topic: str,
     subscription: str,
     message_id: str,
-    republish: Callable[[int], None],
+    republish: Callable[[int, bool], None],
 ) -> bool:
     """Republish a dead-lettered event and remove it from the dead-letter queue.
 
@@ -70,7 +77,9 @@ def resend(
         topic: The lifecycle topic.
         subscription: The subscription whose dead-letter queue holds the message.
         message_id: The message to resend.
-        republish: Publishes the recorded event with this ID again.
+        republish: Publishes the recorded event with this ID again. The flag says
+            whether failed provisioning operations should be retried, which is
+            only the case for the provisioner's own dead letters.
 
     Returns:
         False if no such message was found.
@@ -86,22 +95,44 @@ def resend(
             topic, subscription, sub_queue=ServiceBusSubQueue.DEAD_LETTER, max_wait_time=5
         ) as receiver,
     ):
-        received = receiver.receive_messages(max_message_count=_PEEK_LIMIT, max_wait_time=5)
-        target = next((m for m in received if m.message_id == message_id), None)
+        return _resend_from(receiver, subscription, message_id, republish)
+
+
+def _resend_from(
+    receiver: ServiceBusReceiver,
+    subscription: str,
+    message_id: str,
+    republish: Callable[[int, bool], None],
+) -> bool:
+    held: list[ServiceBusReceivedMessage] = []
+    target: ServiceBusReceivedMessage | None = None
+    try:
+        # A receive returns whatever is ready, often fewer than asked for, so keep
+        # receiving until the message turns up or the queue has nothing more.
+        while target is None and len(held) < _SEARCH_LIMIT:
+            batch = receiver.receive_messages(max_message_count=_PEEK_LIMIT, max_wait_time=2)
+            if not batch:
+                break
+            for message in batch:
+                if target is None and message.message_id == message_id:
+                    target = message
+                else:
+                    held.append(message)
+    finally:
         # Give every other message back straight away instead of holding its lock.
-        for message in received:
-            if message is not target:
-                receiver.abandon_message(message)
-        if target is None:
-            return False
-        event_id = _summary(subscription, target)["event_id"]
-        if not isinstance(event_id, int):
-            receiver.abandon_message(target)
-            raise ValueError(f"message {message_id} carries no event ID; it cannot be resent")
-        try:
-            republish(event_id)
-        except BaseException:
-            receiver.abandon_message(target)
-            raise
-        receiver.complete_message(target)
-        return True
+        for message in held:
+            receiver.abandon_message(message)
+    if target is None:
+        return False
+    event_id = _summary(subscription, target)["event_id"]
+    if not isinstance(event_id, int):
+        receiver.abandon_message(target)
+        raise ValueError(f"message {message_id} carries no event ID; it cannot be resent")
+    try:
+        republish(event_id, subscription == "app-provisioner")
+    except BaseException:
+        receiver.abandon_message(target)
+        raise
+    # Only now is the message removed: a failure above leaves it dead-lettered.
+    receiver.complete_message(target)
+    return True
