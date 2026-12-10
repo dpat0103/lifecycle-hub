@@ -41,11 +41,11 @@ mypy_path = ["hub", "tools"]
 explicit_package_bases = true
 
 [tool.pytest.ini_options]
-testpaths = ["hub/tests", "tools/tests"]
+testpaths = ["hub/tests", "tools"]
 # hub/ is the Azure Functions app root, so code there imports "core.x", not "hub.core.x".
 # tools/ holds top-level packages (hrsim, scenarios, devstack) imported the same way.
 pythonpath = ["hub", "tools"]
-# importlib mode lets hub/tests and tools/tests use the same test file names.
+# importlib mode lets test files in different folders share a file name.
 # Integration and end-to-end tests need the local stack, so a plain `pytest` skips
 # them; scripts/test-integration.ps1 and the scenario runner select them with -m.
 addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib", "-m", "not integration and not e2e"]
