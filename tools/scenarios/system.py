@@ -62,6 +62,8 @@ class System:
 
     def __post_init__(self) -> None:  # noqa: D105
         self._http = httpx.Client(timeout=30)
+        # The role mapping rules, read once: scenarios never change them.
+        self._rules: list[dict[str, Any]] | None = None
 
     def close(self) -> None:
         """Close the HTTP connections."""
@@ -69,13 +71,28 @@ class System:
 
     # --- HTTP ------------------------------------------------------------------
 
+    def _request(self, method: str, url: str, body: Any = None) -> httpx.Response:
+        """Send a request; a transport failure fails the scenario, not the whole run."""
+        # Every write is JSON, even an empty one: the hub and the HR simulator
+        # refuse other content types so that other websites cannot post to them.
+        payload = body if body is not None or method == "GET" else {}
+        try:
+            return self._http.request(method, url, json=payload)
+        except httpx.HTTPError as error:
+            raise ScenarioError(
+                f"{method} {url} failed: {type(error).__name__}: {error}"
+            ) from error
+
     def _call(self, method: str, url: str, body: Any = None, ok: tuple[int, ...] = (200,)) -> Any:
-        response = self._http.request(method, url, json=body)
+        response = self._request(method, url, body)
         if response.status_code not in ok:
             raise ScenarioError(
                 f"{method} {url} returned {response.status_code}: {response.text[:300]}"
             )
-        return response.json() if response.content else None
+        try:
+            return response.json() if response.content else None
+        except ValueError as error:
+            raise ScenarioError(f"{method} {url} did not return JSON") from error
 
     def hr(self, method: str, path: str, body: Any = None) -> Any:
         """Call the HR simulator's API."""
@@ -127,12 +144,30 @@ class System:
         """Ask the hub to read HR now instead of waiting for its timer."""
         self.hub("POST", "/api/ingest/run")
 
+    def settle(self) -> None:
+        """Wait until the hub has taken in HR and applied everything it published.
+
+        After a reset the hub knows nobody until its first ingest, and scenarios
+        pick existing workers from the hub, so they start from a caught-up hub.
+        """
+        self.ingest_now()
+
+        def caught_up() -> bool:
+            overview = self.hub("GET", "/api/console/overview")
+            return bool(
+                sum(overview["people_by_status"].values()) > 0
+                and overview["unpublished_events"] == 0
+                and overview["operations_by_status"].get("pending", 0) == 0
+            )
+
+        self.wait_for("the hub to catch up with HR", caught_up, timeout=180, every=3)
+
     def reconcile(self) -> dict[str, Any]:
         """Run reconciliation, waiting if a timer run holds the lock."""
 
         def attempt() -> dict[str, Any] | None:
-            response = self._http.post(f"{self.hub_url}/api/reconciliation/run")
-            if response.status_code == 409:
+            response = self._request("POST", f"{self.hub_url}/api/reconciliation/run")
+            if response.status_code == 409:  # a timer run holds the lock
                 return None
             if response.status_code != 200:
                 raise ScenarioError(
@@ -145,12 +180,10 @@ class System:
 
     def person(self, worker_id: str) -> dict[str, Any] | None:
         """Everything the hub knows about one worker, or None."""
-        response = self._http.get(f"{self.hub_url}/api/console/people/{worker_id}")
-        if response.status_code == 404:
-            return None
-        response.raise_for_status()
-        person: dict[str, Any] = response.json()
-        return person
+        person: dict[str, Any] | None = self._call(
+            "GET", f"{self.hub_url}/api/console/people/{worker_id}", ok=(200, 404)
+        )
+        return None if person is None or "error" in person else person
 
     def account(self, person: dict[str, Any], app: str = "downstream-app") -> dict[str, Any] | None:
         """The worker's account in one app, as the hub last saw it."""
@@ -192,12 +225,14 @@ class System:
         self, department: str, job_code: str, app: str = "downstream-app"
     ) -> list[str]:
         """The roles the hub's rules map to, computed independently of the hub."""
+        if self._rules is None:
+            self._rules = list(self.hub("GET", "/api/console/rules"))
         rules = [
             RoleMappingRule(
                 app_id=0, app_role=r["app_role"], department=r["department"],
                 job_code=r["job_code"], priority=r["priority"], is_active=r["is_active"],
             )
-            for r in self.hub("GET", "/api/console/rules")
+            for r in self._rules
             if r["app"] == app
         ]  # fmt: skip
         return sorted(desired_roles(rules, 0, department, job_code))
@@ -217,8 +252,21 @@ class System:
                 self.used.add(person["hr_worker_id"])
                 return dict(person)
         raise ScenarioError(
-            "no suitable active worker is left; reset with pwsh scripts/dev-reset.ps1 -Seed 40"
+            "no suitable active worker is left; "
+            "start over with pwsh scripts/run-scenarios.ps1 -Reset"
         )
+
+    def loses_a_role(self, person: dict[str, Any], department: str, job_code: str) -> bool:
+        """Whether moving this person to the department and job removes a role."""
+        before = set(self.expected_roles(person["department"], person["job_code"]))
+        return bool(before - set(self.expected_roles(department, job_code)))
+
+    def app_is_down(self) -> bool:
+        """Whether the Downstream App has stopped answering its health check."""
+        try:
+            return self._http.get(f"{self.app_url}/health", timeout=3).status_code != 200
+        except httpx.HTTPError:
+            return True
 
     def app_user(self, user_name: str) -> dict[str, Any]:
         """The app's own record of one user, read through its admin API."""

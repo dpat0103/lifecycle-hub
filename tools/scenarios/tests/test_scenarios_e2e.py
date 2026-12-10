@@ -19,6 +19,7 @@ pytestmark = pytest.mark.e2e
 def system() -> Iterator[System]:
     running = System(log=lambda _: None)
     running.require_running()
+    running.settle()
     yield running
     running.close()
 

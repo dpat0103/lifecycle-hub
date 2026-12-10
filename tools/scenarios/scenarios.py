@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from scenarios.system import ScenarioError, System, check, require, utc_now
@@ -36,12 +35,17 @@ def joiner(system: System) -> str:
     check(
         sorted(account["roles"]) == expected, f"roles are {account['roles']}, expected {expected}"
     )
+    # Check the app itself too, not only what the hub recorded.
+    user = system.app_user(_person(system, worker_id)["user_principal_name"])
+    check(user["active"] and sorted(user["roles"]) == expected, f"the app holds {user}")
+    check(user["externalId"] == worker_id, f"the app account is not linked to {worker_id}")
     return f"{worker_id} has an active account with {', '.join(expected)}"
 
 
 def mover(system: System) -> str:
     """2. A department change removes old roles and grants new ones."""
-    worker = system.pick_worker(lambda p: p["department"] != "FIN")
+    # Someone the move takes a role from, so removal is really tested.
+    worker = system.pick_worker(lambda p: system.loses_a_role(p, "FIN", "IC2"))
     worker_id = worker["hr_worker_id"]
     before = system.expected_roles(worker["department"], worker["job_code"])
     after = system.expected_roles("FIN", "IC2")
@@ -53,6 +57,8 @@ def mover(system: System) -> str:
     system.wait_for_event_outcome(worker_id, "mover")
     account = require(system.account(_person(system, worker_id)), f"{worker_id} has no app account")
     check(sorted(account["roles"]) == after, f"roles are {account['roles']}, expected {after}")
+    user = system.app_user(worker["user_principal_name"])
+    check(sorted(user["roles"]) == after, f"the app holds {user['roles']}, expected {after}")
     removed = sorted(set(before) - set(after))
     granted = sorted(set(after) - set(before))
     return f"{worker_id}: granted {granted or 'nothing'}, removed {removed or 'nothing'}"
@@ -75,6 +81,9 @@ def leaver(system: System) -> str:
         if a["action"] == "provisioned" and a["event_id"] == event["event_id"]
     ]
     check(provisioned, f"no audit entry records {worker_id}'s deactivation")
+    check(
+        not system.app_user(worker["user_principal_name"])["active"], "the app still has it active"
+    )
     return (
         f"{worker_id} deactivated (roles kept per ADR 0012); "
         f"detected {event['detected_at']}, applied {provisioned[0]['occurred_at']}"
@@ -87,6 +96,7 @@ def app_down(system: System) -> str:
     worker_id = worker["hr_worker_id"]
     system.run_script("stop-app.ps1")
     try:
+        system.wait_for("the app to stop answering", system.app_is_down, timeout=20, every=1)
         system.hr("POST", f"/api/workers/{worker_id}/terminate", {})
         system.log(f"    terminated {worker_id} while the app is down")
         system.ingest_now()
@@ -103,7 +113,7 @@ def app_down(system: System) -> str:
         system.wait_for("the hub to fail its first attempt and retry", retrying, timeout=60)
     finally:
         system.run_script("start-app.ps1", "-Background")
-    # The retry window is about 2.5 minutes from the first attempt (hub settings).
+    # The hub keeps retrying for a few minutes before it dead-letters (docs/runbook.md).
     system.wait_for_event_outcome(worker_id, "leaver", timeout=180)
     _, operations = require(
         system.event_operations(worker_id, "leaver"), "the leaver event is gone"
@@ -125,13 +135,17 @@ def duplicate_delivery(system: System) -> str:
         system.event_operations(worker_id, "joiner"), f"{worker_id} has no joiner event"
     )
     user = system.app_user(worker["user_principal_name"])
+    # Only an audit entry newer than this counts, so an earlier run's cannot pass the check.
+    since = max((a["audit_id"] for a in _person(system, worker_id)["audit"]), default=0)
     system.log(f"    sending {event['idempotency_key']} again")
     system.hub("POST", f"/api/events/{event['event_id']}/redeliver")
 
     def skipped() -> bool:
         person = system.person(worker_id) or {"audit": []}
         return any(
-            a["action"] == "duplicate_skipped" and a["event_id"] == event["event_id"]
+            a["action"] == "duplicate_skipped"
+            and a["event_id"] == event["event_id"]
+            and a["audit_id"] > since
             for a in person["audit"]
         )
 
@@ -192,7 +206,9 @@ def drift(system: System) -> str:
         (
             f
             for f in findings
-            if f["hr_worker_id"] == worker_id and f["finding_type"] == "role_drift"
+            if f["hr_worker_id"] == worker_id
+            and f["finding_type"] == "role_drift"
+            and f["last_seen_run_id"] == result.get("run_id")
         ),
         None,
     )
@@ -232,23 +248,17 @@ def orphan(system: System) -> str:
 
 def audit_query(system: System) -> str:
     """9. Answer "who had role X in app Y at time Z" from temporal history."""
-    worker = system.pick_worker(lambda p: p["department"] != "ENG")
+    worker = system.pick_worker(lambda p: system.loses_a_role(p, "ENG", "IC1"))
     worker_id = worker["hr_worker_id"]
     before_roles = set(system.expected_roles(worker["department"], worker["job_code"]))
-    after_roles = set(system.expected_roles("ENG", "IC1"))
-    lost = sorted(before_roles - after_roles)
-    check(lost, f"moving {worker_id} to ENG/IC1 removes no role; pick another worker")
-    role = lost[0]
-    # A moment before the change, allowing for a small clock difference with SQL Server.
-    as_of = (
-        (datetime.now(UTC) - timedelta(seconds=2))
-        .isoformat(timespec="milliseconds")
-        .replace("+00:00", "Z")
-    )
+    role = sorted(before_roles - set(system.expected_roles("ENG", "IC1")))[0]
     system.hr("POST", f"/api/workers/{worker_id}/transfer", {"department": "ENG", "job": "IC1"})
     system.ingest_now()
-    system.wait_for_event_outcome(worker_id, "mover")
+    mover = system.wait_for_event_outcome(worker_id, "mover")
     system.log(f"    {worker_id} moved to ENG/IC1, which does not map {role}")
+    # When the hub detected the move, by SQL Server's clock, which also stamps the
+    # app's history; the role was removed after that, when the event was applied.
+    as_of = str(mover["detected_at"])
 
     def holders(at: str | None) -> set[str]:
         query = f"role={role}" + (f"&asOf={at}" if at else "")

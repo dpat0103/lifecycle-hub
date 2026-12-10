@@ -1,6 +1,6 @@
 # Dependencies of the developer tools in /tools: the synthetic HR system,
 # the local stack smoke check and the scenario runner. Not deployed.
-azure-servicebus==7.15.0    # smoke check and duplicate-delivery scenario
+azure-servicebus==7.15.0    # the local stack smoke check
 azure-storage-blob==12.31.1 # dropping the nightly HR file into Blob Storage
 httpx==0.29.0               # calling the hub, the app and the HR simulator from scenarios
 pyodbc==5.5.0               # writing the simulated HR database

@@ -37,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     failures = 0
     try:
         system.require_running()
+        system.settle()
         for number, name in enumerate(names, start=1):
             scenario = SCENARIOS[name]
             print(f"[{number}/{len(names)}] {name}: {(scenario.__doc__ or '').strip()}", flush=True)
