@@ -15,12 +15,14 @@ import logging
 import uuid
 from datetime import datetime
 from functools import cache
+from pathlib import Path
 from typing import Any
 
 import azure.functions as func
+import httpx
 
-from lifecycle import hub_store
-from lifecycle.app_audit import AppAuditError, role_holders, with_hr_details
+from lifecycle import console_queries, dead_letters, hub_store
+from lifecycle.app_audit import AppAuditError, audit_base_url, role_holders, with_hr_details
 from lifecycle.audit_writer import record_event
 from lifecycle.db import connect
 from lifecycle.directory import FakeDirectory
@@ -315,10 +317,18 @@ def redeliver_event(req: func.HttpRequest) -> func.HttpResponse:
         return refusal
     event_id = int(req.route_params["event_id"])
     retry_failed = req.params.get("retry_failed", "").lower() == "true"
+    reset = _redeliver(event_id, retry_failed)
+    if reset is None:
+        return _json({"error": f"event {event_id} not found"}, 404)
+    return _json({"event_id": event_id, "redelivered": True, "operations_reset": reset})
+
+
+def _redeliver(event_id: int, retry_failed: bool) -> int | None:
+    """Publish a recorded event again. Returns how many operations were reset, or None."""
     with connect(_settings().hub_sql_connection) as connection:
         event = hub_store.get_event(connection, event_id)
         if event is None:
-            return _json({"error": f"event {event_id} not found"}, 404)
+            return None
         reset = hub_store.reset_operations_for_retry(connection, event_id) if retry_failed else 0
         hub_store.add_audit(
             connection,
@@ -333,7 +343,7 @@ def redeliver_event(req: func.HttpRequest) -> func.HttpResponse:
     ServiceBusEventPublisher(settings.servicebus_connection, settings.lifecycle_topic).publish(
         [LifecycleEventMessage.from_event(event)]
     )
-    return _json({"event_id": event_id, "redelivered": True, "operations_reset": reset})
+    return reset
 
 
 @app.route(route="api/reports/role-holders", methods=["GET"])
@@ -374,3 +384,144 @@ def role_holders_report(req: func.HttpRequest) -> func.HttpResponse:
                 }
             )
     return _json({"role": role, "as_of": as_of_text, "apps": answers})
+
+
+# --- Operator console ----------------------------------------------------------
+#
+# A static page (hub/console) plus read-only JSON views. Changes go through the
+# operator endpoints above, which are audited. Locally the Functions host does
+# not check keys; in Azure the views need a function key like every other
+# operator endpoint.
+# TODO(owner): decide how operators sign in to the console in Azure (Phase 3).
+
+_CONSOLE_DIR = Path(__file__).parent / "console"
+_CONSOLE_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
+
+
+@app.route(route="console/{*file}", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+def console_page(req: func.HttpRequest) -> func.HttpResponse:
+    """The console's static files."""
+    name = req.route_params.get("file") or "index.html"
+    target = (_CONSOLE_DIR / name).resolve()
+    if _CONSOLE_DIR.resolve() not in target.parents or not target.is_file():
+        return func.HttpResponse("not found", status_code=404)
+    return func.HttpResponse(
+        target.read_bytes(),
+        mimetype=_CONSOLE_TYPES.get(target.suffix, "application/octet-stream"),
+        charset="utf-8",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def _int_param(req: func.HttpRequest, name: str) -> int | None:
+    value = req.params.get(name)
+    return int(value) if value and value.isdigit() else None
+
+
+@app.route(route="api/console/{view}", methods=["GET"])
+def console_view(req: func.HttpRequest) -> func.HttpResponse:
+    """One read-only console view.
+
+    Views: overview, people, events, operations, batches, rejections, findings,
+    runs, rules, apps and dead-letters.
+    """
+    view = req.route_params["view"]
+    settings = _settings()
+    if view == "dead-letters":
+        try:
+            return _json(
+                dead_letters.peek(settings.servicebus_connection, settings.lifecycle_topic)
+            )
+        except Exception as error:
+            _LOGGER.exception("could not read the dead-letter queues")
+            return _json({"error": f"could not read the dead-letter queues: {error}"}, 503)
+    limit = _int_param(req, "limit")
+    with connect(settings.hub_sql_connection) as connection:
+        if view == "overview":
+            body: Any = console_queries.overview(connection)
+            body["app_health"] = _app_health(connection)
+        elif view == "people":
+            body = console_queries.people(connection, req.params.get("q"))
+        elif view == "events":
+            body = console_queries.events(connection, limit=limit)
+        elif view == "operations":
+            body = console_queries.operations(
+                connection, req.params.get("status") or None, limit=limit
+            )
+        elif view == "batches":
+            body = console_queries.batches(connection, limit)
+        elif view == "rejections":
+            body = console_queries.rejections(connection, limit)
+        elif view == "findings":
+            body = console_queries.findings(
+                connection, req.params.get("resolution") or None, limit=limit
+            )
+        elif view == "runs":
+            body = console_queries.runs(connection, limit)
+        elif view == "rules":
+            body = console_queries.rules(connection)
+        elif view == "apps":
+            body = console_queries.apps(connection)
+        else:
+            return _json({"error": f"unknown view {view}"}, 404)
+    return _json(body)
+
+
+@app.route(route="api/console/people/{worker_id}", methods=["GET"])
+def console_person(req: func.HttpRequest) -> func.HttpResponse:
+    """Everything the hub knows about one person."""
+    with connect(_settings().hub_sql_connection) as connection:
+        person = console_queries.person_detail(connection, req.route_params["worker_id"])
+    if person is None:
+        return _json({"error": "no such person"}, 404)
+    return _json(person)
+
+
+@app.route(route="api/console/trace/{correlation_id}", methods=["GET"])
+def console_trace(req: func.HttpRequest) -> func.HttpResponse:
+    """Every record carrying one correlation ID."""
+    with connect(_settings().hub_sql_connection) as connection:
+        return _json(console_queries.trace(connection, req.route_params["correlation_id"]))
+
+
+@app.route(route="api/dead-letters/{subscription}/{message_id}/resend", methods=["POST"])
+def resend_dead_letter(req: func.HttpRequest) -> func.HttpResponse:
+    """Send a dead-lettered event again and remove it from the dead-letter queue.
+
+    Failed and dead-lettered operations are made pending first, because the
+    usual reason to resend is that the cause (an app outage) has been fixed.
+    """
+    settings = _settings()
+
+    def republish(event_id: int) -> None:
+        if _redeliver(event_id, retry_failed=True) is None:
+            raise LookupError(f"event {event_id} is not recorded")
+
+    try:
+        found = dead_letters.resend(
+            settings.servicebus_connection,
+            settings.lifecycle_topic,
+            req.route_params["subscription"],
+            req.route_params["message_id"],
+            republish,
+        )
+    except (ValueError, LookupError) as error:
+        return _json({"error": str(error)}, 409)
+    if not found:
+        return _json({"error": "no such message in the dead-letter queue"}, 404)
+    return _json({"resent": True, "message_id": req.route_params["message_id"]})
+
+
+def _app_health(connection: Any) -> list[dict[str, Any]]:
+    """Whether each app answers its health check, for the overview."""
+    results = []
+    for target in hub_store.load_active_apps(connection):
+        url = f"{audit_base_url(target)}/health"
+        try:
+            response = httpx.get(url, timeout=3)
+            healthy = response.status_code == 200
+            detail = f"HTTP {response.status_code}"
+        except httpx.HTTPError as error:
+            healthy, detail = False, type(error).__name__
+        results.append({"app": target.name, "healthy": healthy, "detail": detail, "url": url})
+    return results
