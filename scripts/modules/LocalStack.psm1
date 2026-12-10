@@ -98,8 +98,9 @@ function Invoke-ContainerSql {
         [string] $Query,
         [string] $InputFile
     )
+    # -I turns QUOTED_IDENTIFIER on, which filtered indexes require (sqlcmd defaults it off).
     $arguments = @('compose', 'exec', '-T', '-e', "SQLCMDPASSWORD=$($env:MSSQL_SA_PASSWORD)", 'sqlserver',
-        '/opt/mssql-tools18/bin/sqlcmd', '-S', 'localhost', '-U', 'sa', '-C', '-b', '-d', $Database,
+        '/opt/mssql-tools18/bin/sqlcmd', '-S', 'localhost', '-U', 'sa', '-C', '-b', '-I', '-d', $Database,
         '-h', '-1', '-W')
     if ($InputFile) { $arguments += @('-i', $InputFile) }
     elseif ($Query) { $arguments += @('-Q', "SET NOCOUNT ON; $Query") }
