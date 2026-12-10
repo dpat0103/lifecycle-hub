@@ -60,6 +60,9 @@ public sealed class DevBearerHandler(
             [
                 new Claim(ClaimTypes.Name, "lifecycle-hub (development token)"),
                 new Claim(ClaimTypes.Role, ScimAuthentication.ProvisionRole),
+                // Locally the hub is the only caller and also reads audit history
+                // for the operator console. In Azure each role is granted on its own.
+                new Claim(ClaimTypes.Role, ScimAuthentication.AuditRole),
             ],
             Scheme.Name);
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);
@@ -74,7 +77,7 @@ public sealed class DevBearerHandler(
 
     protected override async Task HandleForbiddenAsync(AuthenticationProperties properties)
     {
-        await ScimError.Result(StatusCodes.Status403Forbidden, "The caller may not provision users.").ExecuteAsync(Context);
+        await ScimError.Result(StatusCodes.Status403Forbidden, "The caller does not have the role this endpoint requires.").ExecuteAsync(Context);
     }
 }
 
@@ -84,6 +87,8 @@ public static class ScimAuthentication
     public const string Scheme = "DevBearer";
     public const string Policy = "ScimProvisioner";
     public const string ProvisionRole = "Scim.Provision";
+    public const string AuditPolicy = "AuditReader";
+    public const string AuditRole = "Audit.Read";
 
     // "this IServiceCollection" makes this an extension method, so Program.cs can
     // call builder.Services.AddScimAuthentication() as if it were built in.
@@ -91,7 +96,9 @@ public static class ScimAuthentication
     {
         services.AddAuthentication(Scheme).AddScheme<DevBearerOptions, DevBearerHandler>(Scheme, _ => { });
         services.AddOptions<DevBearerOptions>(Scheme).BindConfiguration("Scim:DevAuth");
-        services.AddAuthorizationBuilder().AddPolicy(Policy, policy => policy.RequireRole(ProvisionRole));
+        services.AddAuthorizationBuilder()
+            .AddPolicy(Policy, policy => policy.RequireRole(ProvisionRole))
+            .AddPolicy(AuditPolicy, policy => policy.RequireRole(AuditRole));
         return services;
     }
 

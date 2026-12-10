@@ -3,6 +3,7 @@
 // provision it (ADR 0001). Data access is EF Core and the API uses minimal APIs
 // (ADR 0009); local authentication is a development-only token (ADR 0011).
 
+using LifecycleHub.DownstreamApp.Audit;
 using LifecycleHub.DownstreamApp.Auth;
 using LifecycleHub.DownstreamApp.Data;
 using LifecycleHub.DownstreamApp.Hosting;
@@ -42,6 +43,7 @@ app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapScimEndpoints();
+app.MapAuditEndpoints();
 
 app.Run();
 

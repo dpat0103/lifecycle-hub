@@ -13,12 +13,14 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from datetime import datetime
 from functools import cache
 from typing import Any
 
 import azure.functions as func
 
 from lifecycle import hub_store
+from lifecycle.app_audit import AppAuditError, role_holders, with_hr_details
 from lifecycle.audit_writer import record_event
 from lifecycle.db import connect
 from lifecycle.directory import FakeDirectory
@@ -332,3 +334,43 @@ def redeliver_event(req: func.HttpRequest) -> func.HttpResponse:
         [LifecycleEventMessage.from_event(event)]
     )
     return _json({"event_id": event_id, "redelivered": True, "operations_reset": reset})
+
+
+@app.route(route="api/reports/role-holders", methods=["GET"])
+def role_holders_report(req: func.HttpRequest) -> func.HttpResponse:
+    """Who held a role in each app at a point in time, from the apps' own history.
+
+    Query: ``role`` (required), ``asOf`` (ISO 8601, default now) and
+    ``includeInactive=true`` to list deactivated accounts that kept the role.
+    """
+    role = (req.params.get("role") or "").strip()
+    if not role:
+        return _json({"error": "the role query parameter is required"}, 400)
+    as_of_text = req.params.get("asOf")
+    try:
+        as_of = datetime.fromisoformat(as_of_text) if as_of_text else None
+    except ValueError:
+        return _json({"error": "asOf must be an ISO 8601 date and time"}, 400)
+    include_inactive = req.params.get("includeInactive", "").lower() == "true"
+    settings = _settings()
+    with connect(settings.hub_sql_connection) as connection:
+        apps = hub_store.load_active_apps(connection)
+        answers: list[dict[str, Any]] = []
+        for target in apps:
+            try:
+                body = role_holders(
+                    target, settings.scim_dev_token, role, as_of, include_inactive,
+                    settings.scim_timeout_seconds,
+                )  # fmt: skip
+            except AppAuditError as error:
+                answers.append({"app": target.name, "error": str(error), "holders": []})
+                continue
+            answers.append(
+                {
+                    "app": target.name,
+                    "as_of": body.get("asOf"),
+                    "count": body.get("count"),
+                    "holders": with_hr_details(connection, list(body["holders"])),
+                }
+            )
+    return _json({"role": role, "as_of": as_of_text, "apps": answers})
