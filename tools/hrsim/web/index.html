@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HR simulator · Lifecycle Hub</title>
+  <link rel="stylesheet" href="/static/lifecycle.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>HR simulator</h1>
+    <span class="tag">The system of record. Synthetic people only.</span>
+    <nav>
+      <a href="http://localhost:7071/console/" id="hub-console-link">Hub console</a>
+      <a href="http://localhost:5281/admin" id="app-admin-link">App admin</a>
+    </nav>
+  </header>
+  <main>
+    <section class="panel">
+      <h2>How changes reach the hub</h2>
+      <p class="hint">
+        Every action here changes the HR database. The hub reads it on a timer (every 30 seconds by
+        default), or straight away with "Run ingest now" in the hub console. A nightly file goes
+        through blob storage and is picked up within a few seconds.
+      </p>
+    </section>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Hire someone</h2>
+        <p class="hint">A joiner. Leave the names empty for a generated synthetic name.</p>
+        <form class="row" id="hire-form">
+          <label class="field">Department <select name="department" required></select></label>
+          <label class="field">Job <select name="job" required></select></label>
+          <label class="field">First name <input name="first_name" maxlength="100" placeholder="generated"></label>
+          <label class="field">Last name <input name="last_name" maxlength="100" placeholder="generated"></label>
+          <label class="field">Manager <input name="manager" maxlength="20" placeholder="W000001"></label>
+          <label class="field"><span><input type="checkbox" name="directory_account" checked> Directory account</span></label>
+          <button class="primary" type="submit">Hire</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Drop a nightly file</h2>
+        <p class="hint">Exports every worker to the hr-drop container, plus any bad rows you pick, which the hub must quarantine.</p>
+        <form class="row" id="file-form">
+          <div class="row" id="bad-rows"></div>
+          <button class="primary" type="submit">Drop file</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="row" style="justify-content: space-between">
+        <h2>Workers</h2>
+        <div class="row">
+          <input id="filter" type="search" placeholder="Filter by name, ID, department" aria-label="Filter workers">
+          <select id="status-filter" aria-label="Status">
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="leave">On leave</option>
+            <option value="terminated">Terminated</option>
+          </select>
+          <button class="quiet" id="refresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <div id="workers"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Directory</h2>
+      <p class="hint">The synthetic directory the hub links people to. Disable or enable an account to create a directory mismatch for reconciliation to report.</p>
+      <div id="directory"></div>
+    </section>
+  </main>
+  <script src="/static/lifecycle.js"></script>
+  <script src="/static/hrsim.js"></script>
+</body>
+</html>
