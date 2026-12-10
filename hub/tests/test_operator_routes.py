@@ -1,4 +1,4 @@
-"""Operator endpoints refuse requests another website could send."""
+"""Operator endpoints: cross-site refusal and the console's static files."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ def _route(name: str) -> Callable[[func.HttpRequest], func.HttpResponse]:
         ("reconcile_now", {}),
         ("resolve_finding", {"finding_id": "1", "action": "accept"}),
         ("redeliver_event", {"event_id": "1"}),
+        ("resend_dead_letter", {"subscription": "app-provisioner", "message_id": "m1"}),
     ],
 )
 @pytest.mark.parametrize("content_type", [None, "text/plain", "application/x-www-form-urlencoded"])
@@ -36,3 +37,20 @@ def test_operator_posts_need_a_json_content_type(
     )  # fmt: skip
     response = _route(name)(request)
     assert response.status_code == 415
+
+
+@pytest.mark.parametrize(
+    "path", ["../function_app.py", "..%2Ffunction_app.py", "missing.js", "../host.json"]
+)
+def test_console_serves_only_its_own_files(path: str) -> None:
+    request = func.HttpRequest(
+        "GET", f"http://localhost/console/{path}", body=b"", route_params={"file": path}
+    )
+    assert _route("console_page")(request).status_code == 404
+
+
+def test_console_serves_its_page() -> None:
+    request = func.HttpRequest("GET", "http://localhost/console/", body=b"", route_params={})
+    response = _route("console_page")(request)
+    assert response.status_code == 200
+    assert b"Operator console" in response.get_body()

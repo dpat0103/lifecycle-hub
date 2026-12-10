@@ -62,6 +62,13 @@ public static class AuditEndpoints
         {
             return Results.NotFound();
         }
+        var history = await LoadUserHistoryAsync(db, userId, cancellationToken);
+        return history is null ? Results.NotFound() : Results.Ok(history);
+    }
+
+    /// <summary>A user's history from the temporal tables, or null if the user never existed.</summary>
+    internal static async Task<UserHistoryResponse?> LoadUserHistoryAsync(AppDbContext db, Guid userId, CancellationToken cancellationToken)
+    {
         var versions = await db.Users.TemporalAll()
             .Where(u => u.Id == userId)
             .OrderBy(u => EF.Property<DateTime>(u, "ValidFrom"))
@@ -74,7 +81,7 @@ public static class AuditEndpoints
             .ToListAsync(cancellationToken);
         if (versions.Count == 0)
         {
-            return Results.NotFound();
+            return null;
         }
         var roles = await db.UserRoles.TemporalAll()
             .Where(r => r.UserId == userId)
@@ -84,7 +91,7 @@ public static class AuditEndpoints
                 EF.Property<DateTime>(r, "ValidFrom"),
                 EndOrNull(EF.Property<DateTime>(r, "ValidTo"))))
             .ToListAsync(cancellationToken);
-        return Results.Ok(new UserHistoryResponse(userId, versions, roles));
+        return new UserHistoryResponse(userId, versions, roles);
     }
 
     // A current row's period ends at the largest datetime2 value; show that as null ("still held").

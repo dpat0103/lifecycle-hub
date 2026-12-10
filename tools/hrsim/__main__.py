@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
+import os
 import sys
 from dataclasses import asdict
 
@@ -67,6 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
         choices=BAD_ROW_KINDS,
         help="add one bad row of this kind (repeatable)",
     )
+    serve = commands.add_parser("serve", help="serve the HR simulator web page on localhost")
+    serve.add_argument("--port", type=int, default=int(os.environ.get("HRSIM_PORT", "7080")))
     return parser
 
 
@@ -98,6 +102,11 @@ def main(argv: list[str] | None = None) -> int:
             _print(asdict(actions.rehire(args.worker_id, args.department, args.job)))
         elif args.command == "leave":
             _print(asdict(actions.set_leave(args.worker_id, on_leave=not args.end)))
+        elif args.command == "serve":
+            from hrsim.web import serve as serve_page
+
+            logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+            serve_page(actions, args.port)
         elif args.command == "drop-file":
             name, text = actions.drop_nightly_file(args.bad_row)
             _print({"blob": name, "rows": text.count("\n") - 1})
