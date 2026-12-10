@@ -281,10 +281,14 @@ def ensure_operation(connection: pyodbc.Connection, event: EventRow, app_id: int
 
 
 def last_applied_version(connection: pyodbc.Connection, person_id: int, app_id: int) -> int | None:
-    """The highest HR version successfully applied to this person in this app."""
+    """The highest HR version successfully applied to this person in this app.
+
+    Reconciliation records the HR version it fixed an account to as well, so an
+    event that arrives after a reconciliation fix and is older than it is stale.
+    """
     row = connection.execute(
         "SELECT MAX(hr_version) FROM dbo.provisioning_operation "
-        "WHERE person_id = ? AND app_id = ? AND origin = 'event' AND status = 'succeeded'",
+        "WHERE person_id = ? AND app_id = ? AND status = 'succeeded' AND hr_version IS NOT NULL",
         person_id, app_id,
     ).fetchone()  # fmt: skip
     return int(row[0]) if row and row[0] is not None else None
@@ -318,19 +322,21 @@ def insert_remediation_operation(
     *,
     app_id: int,
     person_id: int | None,
-    action: str,
+    action: str | None,
     status: str,
     correlation_id: str,
     detail: dict[str, Any],
+    hr_version: int | None = None,
     last_error: str | None = None,
 ) -> int:
     """Record a change reconciliation made (or tried to make) in an app."""
     row = connection.execute(
-        "INSERT INTO dbo.provisioning_operation (origin, app_id, person_id, action, status, "
-        "attempt_count, last_error, detail, correlation_id, completed_at) "
+        "INSERT INTO dbo.provisioning_operation (origin, app_id, person_id, hr_version, action, "
+        "status, attempt_count, last_error, detail, correlation_id, completed_at) "
         "OUTPUT INSERTED.operation_id "
-        "VALUES ('reconciliation', ?, ?, ?, ?, 1, ?, ?, ?, SYSUTCDATETIME())",
-        app_id, person_id, action, status, last_error, json.dumps(detail), correlation_id,
+        "VALUES ('reconciliation', ?, ?, ?, ?, ?, 1, ?, ?, ?, SYSUTCDATETIME())",
+        app_id, person_id, hr_version, action, status,
+        last_error[:2000] if last_error else None, json.dumps(detail), correlation_id,
     ).fetchone()  # fmt: skip
     return int(row[0])
 
@@ -443,4 +449,127 @@ def reset_operations_for_retry(connection: pyodbc.Connection, event_id: int) -> 
             "WHERE event_id = ? AND status IN ('failed', 'dead_lettered')",
             event_id,
         ).rowcount
+    )
+
+
+# --- Reconciliation ------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RecordedFinding:
+    """A finding as stored: its row, and whether this run opened it."""
+
+    finding_id: int
+    resolution: str
+    is_new: bool
+
+
+def start_reconciliation_run(
+    connection: pyodbc.Connection, trigger_source: str, correlation_id: str
+) -> int:
+    """Record that a reconciliation run has started and return its run_id."""
+    row = connection.execute(
+        "INSERT INTO dbo.reconciliation_run (trigger_source, status, correlation_id) "
+        "OUTPUT INSERTED.run_id VALUES (?, 'running', ?)",
+        trigger_source, correlation_id,
+    ).fetchone()  # fmt: skip
+    return int(row[0])
+
+
+def finish_reconciliation_run(
+    connection: pyodbc.Connection,
+    run_id: int,
+    status: str,
+    counts: dict[str, int],
+    error: str | None = None,
+) -> None:
+    """Record the outcome of a reconciliation run and its finding counts by type."""
+    connection.execute(
+        "UPDATE dbo.reconciliation_run SET status = ?, finished_at = SYSUTCDATETIME(), "
+        "orphan_account_count = ?, leaver_active_count = ?, role_drift_count = ?, "
+        "missing_account_count = ?, directory_mismatch_count = ?, error = ? WHERE run_id = ?",
+        status, counts.get("orphan_account", 0), counts.get("leaver_active", 0),
+        counts.get("role_drift", 0), counts.get("missing_account", 0),
+        counts.get("directory_mismatch", 0), error[:2000] if error else None, run_id,
+    )  # fmt: skip
+
+
+def record_finding(
+    connection: pyodbc.Connection,
+    *,
+    run_id: int,
+    finding_type: str,
+    subject_key: str,
+    app_id: int | None,
+    person_id: int | None,
+    details: dict[str, Any],
+) -> RecordedFinding:
+    """Store a finding, keeping one row per problem for as long as it lasts.
+
+    A finding that is still open, or that an operator accepted, is updated with
+    this run as its last sighting instead of being stored again; an accepted
+    finding stays accepted. Anything else opens a new finding.
+    """
+    row = connection.execute(
+        "SELECT TOP 1 finding_id, resolution FROM dbo.reconciliation_finding "
+        "WHERE finding_type = ? AND subject_key = ? "
+        "AND (app_id = ? OR (app_id IS NULL AND ? IS NULL)) "
+        "AND resolution IN ('open', 'accepted') "
+        "ORDER BY CASE resolution WHEN 'open' THEN 0 ELSE 1 END, finding_id DESC",
+        finding_type, subject_key, app_id, app_id,
+    ).fetchone()  # fmt: skip
+    if row is not None:
+        connection.execute(
+            "UPDATE dbo.reconciliation_finding SET last_seen_run_id = ?, details = ? "
+            "WHERE finding_id = ?",
+            run_id, json.dumps(details, default=str), row.finding_id,
+        )  # fmt: skip
+        return RecordedFinding(int(row.finding_id), row.resolution, is_new=False)
+    row = connection.execute(
+        "INSERT INTO dbo.reconciliation_finding (run_id, last_seen_run_id, finding_type, "
+        "subject_key, person_id, app_id, details, resolution) OUTPUT INSERTED.finding_id "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, 'open')",
+        run_id, run_id, finding_type, subject_key, person_id, app_id,
+        json.dumps(details, default=str),
+    ).fetchone()  # fmt: skip
+    return RecordedFinding(int(row[0]), "open", is_new=True)
+
+
+def close_findings_not_seen(
+    connection: pyodbc.Connection, run_id: int, app_id: int | None, finding_types: Sequence[str]
+) -> int:
+    """Close open findings this run checked for but no longer saw. Returns how many.
+
+    Only call this for a scope the run checked completely (one app, or the
+    directory), so a failed read never closes a finding that is still real.
+    """
+    placeholders = ", ".join("?" for _ in finding_types)
+    return int(
+        connection.execute(
+            "UPDATE dbo.reconciliation_finding SET resolution = 'manually_resolved', "
+            "resolved_at = SYSUTCDATETIME(), resolution_note = ? "
+            "WHERE resolution = 'open' AND last_seen_run_id < ? "
+            "AND (app_id = ? OR (app_id IS NULL AND ? IS NULL)) "
+            f"AND finding_type IN ({placeholders})",
+            f"no longer detected by reconciliation run {run_id}",
+            run_id,
+            app_id,
+            app_id,
+            *finding_types,
+        ).rowcount  # fmt: skip
+    )
+
+
+def resolve_finding(
+    connection: pyodbc.Connection, finding_id: int, resolution: str, note: str | None
+) -> bool:
+    """Set an open finding's resolution. Returns False if it was not open."""
+    return bool(
+        connection.execute(
+            "UPDATE dbo.reconciliation_finding SET resolution = ?, resolved_at = SYSUTCDATETIME(), "
+            "resolution_note = ? WHERE finding_id = ? AND resolution = 'open'",
+            resolution,
+            note[:500] if note else None,
+            finding_id,
+        ).rowcount  # fmt: skip
     )

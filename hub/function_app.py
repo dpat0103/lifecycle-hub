@@ -29,6 +29,7 @@ from lifecycle.hub_store import AppRow
 from lifecycle.ingest import HrIngestService
 from lifecycle.provisioner import Provisioner
 from lifecycle.publisher import ServiceBusEventPublisher
+from lifecycle.reconciler import Reconciler
 from lifecycle.scim_client import ScimClient
 from lifecycle.settings import Settings
 
@@ -64,6 +65,19 @@ def _provisioner() -> Provisioner:
         _scim_client,
         settings.max_delivery_count,
         settings.retry_delays_seconds,
+    )
+
+
+def _reconciler() -> Reconciler:
+    settings = _settings()
+    directory = (
+        FakeDirectory(settings.fake_directory_path) if settings.fake_directory_path else None
+    )
+    return Reconciler(
+        settings.hub_sql_connection,
+        HrDatabaseReader(settings.hr_sql_connection),
+        directory,
+        _scim_client,
     )
 
 
@@ -195,6 +209,56 @@ def directory_sync(message: func.ServiceBusMessage) -> None:
     settings = _settings()
     if event is not None and settings.fake_directory_path is not None:
         link_person(settings.hub_sql_connection, FakeDirectory(settings.fake_directory_path), event)
+
+
+# --- Reconciliation ----------------------------------------------------------
+
+
+@app.timer_trigger(
+    arg_name="timer", schedule="%RECONCILIATION_SCHEDULE%", run_on_startup=False, use_monitor=False
+)
+def reconciliation_timer(timer: func.TimerRequest) -> None:
+    """Compare every app and the directory with HR, and fix or report drift."""
+    _reconciler().run("timer")
+
+
+@app.route(route="api/reconciliation/run", methods=["POST"])
+def reconcile_now(req: func.HttpRequest) -> func.HttpResponse:
+    """Run reconciliation now instead of waiting for the timer."""
+    result = _reconciler().run("manual")
+    status_code = {"failed": 500, "skipped": 409}.get(result.status, 200)
+    return _json(result.as_dict(), status_code)
+
+
+@app.route(route="api/findings/{finding_id:int}/{action}", methods=["POST"])
+def resolve_finding(req: func.HttpRequest) -> func.HttpResponse:
+    """Close an open finding by hand.
+
+    ``accept`` means the difference is known and allowed, so later runs keep the
+    finding accepted instead of opening it again; ``resolve`` means it was fixed
+    outside the hub. The body may carry ``{"note": "..."}``, kept with the finding.
+    """
+    finding_id = int(req.route_params["finding_id"])
+    resolution = {"accept": "accepted", "resolve": "manually_resolved"}.get(
+        req.route_params["action"]
+    )
+    if resolution is None:
+        return _json({"error": "use /accept or /resolve"}, 404)
+    try:
+        body = req.get_json() if req.get_body() else {}
+    except ValueError:
+        return _json({"error": "the body must be JSON"}, 400)
+    note = str(body.get("note") or "") if isinstance(body, dict) else ""
+    with connect(_settings().hub_sql_connection) as connection:
+        if not hub_store.resolve_finding(connection, finding_id, resolution, note or None):
+            return _json({"error": f"finding {finding_id} is not open"}, 409)
+        hub_store.add_audit(
+            connection,
+            component="operator",
+            action=f"finding_{resolution}",
+            details={"finding_id": finding_id, "note": note},
+        )
+    return _json({"finding_id": finding_id, "resolution": resolution})
 
 
 # --- Operator endpoints ------------------------------------------------------
