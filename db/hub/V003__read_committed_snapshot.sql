@@ -1,0 +1,11 @@
+-- Readers see the last committed version of a row instead of waiting for writers.
+--
+-- Without this, concurrent provisioner runs deadlocked: each inserted its own
+-- provisioning_operation row and then read the table, and on a small table that
+-- read is a scan that waits on the other run's uncommitted insert. Azure SQL
+-- Database has this setting on by default, so this also makes the local
+-- database behave like the one in Azure.
+--
+-- ALTER DATABASE cannot run inside a transaction. WITH ROLLBACK IMMEDIATE ends
+-- other open connections, so run migrations with the hub stopped.
+ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
