@@ -25,8 +25,14 @@ class Settings:
     # Must match MaxDeliveryCount on the subscriptions (infra/local/servicebus-config.json).
     max_delivery_count: int = 10
     scim_timeout_seconds: float = 10.0
-    # Pauses between SCIM attempts within one delivery. With 10 deliveries this
-    # rides out an app outage of a few minutes before a message is dead-lettered.
+    # Pauses between SCIM attempts within one delivery. Service Bus redelivers a
+    # failed message straight away, so with 10 deliveries an app that refuses
+    # connections is retried for about 10 x 15 s = 2.5 minutes before the message
+    # is dead-lettered; an app that hangs until the 10 s timeout, for about 10 x
+    # (5 x 10 s + 15 s) = 11 minutes. Once the app is back, a dead-lettered event
+    # is resent with POST /api/events/{id}/redeliver?retry_failed=true. Each
+    # delivery stays well inside the 5-minute lock renewal in host.json for a
+    # handful of apps.
     retry_delays_seconds: tuple[float, ...] = (1.0, 2.0, 4.0, 8.0)
 
     @classmethod

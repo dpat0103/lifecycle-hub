@@ -22,14 +22,14 @@ def _client_returning(status: int, body: object = None) -> ScimClient:
     return ScimClient("http://app.test/scim/v2", "t", transport=httpx.MockTransport(handle))
 
 
-@pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 504])
-def test_overload_and_server_errors_are_transient(status: int) -> None:
+@pytest.mark.parametrize("status", [401, 403, 404, 408, 429, 500, 502, 503, 504])
+def test_outages_and_credential_problems_are_transient(status: int) -> None:
     with pytest.raises(ScimTransientError) as caught:
         _client_returning(status).find_by_external_id("W1")
     assert caught.value.status == status
 
 
-@pytest.mark.parametrize("status", [400, 401, 403, 422])
+@pytest.mark.parametrize("status", [400, 422])
 def test_refusals_are_permanent(status: int) -> None:
     with pytest.raises(ScimPermanentError) as caught:
         _client_returning(status).find_by_external_id("W1")
@@ -39,6 +39,30 @@ def test_refusals_are_permanent(status: int) -> None:
 def test_conflict_is_its_own_permanent_error() -> None:
     with pytest.raises(ScimConflictError):
         _client_returning(409).create_user(
+            external_id="W1", user_name="a@example.test", given_name="A", family_name="B",
+            email="a@example.test", roles=[],
+        )  # fmt: skip
+
+
+def test_a_search_that_is_not_a_list_response_is_never_read_as_no_user() -> None:
+    # A gateway answering 200 with its own page must not look like "no such
+    # user", or a leaver would be recorded as done with their account active.
+    with pytest.raises(ScimTransientError, match="ListResponse"):
+        _client_returning(200, {"message": "welcome"}).find_by_external_id("W1")
+
+
+def test_a_body_that_is_not_json_is_transient() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html>maintenance</html>")
+
+    client = ScimClient("http://app.test/scim/v2", "t", transport=httpx.MockTransport(handle))
+    with pytest.raises(ScimTransientError, match="not JSON"):
+        client.find_by_user_name("a@example.test")
+
+
+def test_a_created_user_without_an_id_is_transient() -> None:
+    with pytest.raises(ScimTransientError, match="not a SCIM User"):
+        _client_returning(201, {"userName": "a@example.test"}).create_user(
             external_id="W1", user_name="a@example.test", given_name="A", family_name="B",
             email="a@example.test", roles=[],
         )  # fmt: skip

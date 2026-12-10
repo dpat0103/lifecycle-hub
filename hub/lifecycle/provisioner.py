@@ -133,15 +133,45 @@ class Provisioner:
             return
 
         unreachable: list[str] = []
-        with held_lock(self._hub, f"person:{event.person_id}"):
-            for app in apps:
-                if not self._provision_app_retrying_deadlocks(event, app, delivery_count, log):
-                    unreachable.append(app.name)
+        try:
+            with held_lock(self._hub, f"person:{event.person_id}"):
+                for app in apps:
+                    if not self._provision_app_retrying_deadlocks(event, app, delivery_count, log):
+                        unreachable.append(app.name)
+        except Exception as error:
+            # Anything else that escapes (a lock timeout, a database error) also
+            # sends the message back to Service Bus. On the last delivery it goes
+            # to the dead-letter queue, so record that here too: otherwise the
+            # operations would stay "pending" with no sign of the failure.
+            if delivery_count >= self._max_delivery_count:
+                self._record_dead_letter(event, error, log)
+            raise
         if unreachable:
             raise ProvisioningRetryError(
                 f"event {event.event_id}: could not reach {', '.join(unreachable)}; "
                 f"delivery {delivery_count} of {self._max_delivery_count}"
             )
+
+    def _record_dead_letter(self, event: EventRow, error: Exception, log: CorrelatedLogger) -> None:
+        message = f"{type(error).__name__}: {error}"
+        try:
+            with connect(self._hub) as connection:
+                count = hub_store.dead_letter_pending_operations(
+                    connection, event.event_id, message
+                )
+                hub_store.add_audit(
+                    connection,
+                    component=COMPONENT,
+                    action="dead_lettered",
+                    correlation_id=event.correlation_id,
+                    person_id=event.person_id,
+                    event_id=event.event_id,
+                    details={"error": message, "operations": count},
+                )
+        except Exception:
+            log.exception("could not record that event %s was dead-lettered", event.event_id)
+            return
+        log.error("event %s goes to the dead-letter queue: %s", event.event_id, message)
 
     def _provision_app_retrying_deadlocks(
         self, event: EventRow, app: AppRow, delivery_count: int, log: CorrelatedLogger

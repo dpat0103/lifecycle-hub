@@ -54,6 +54,9 @@ class IngestResult:
     events_created: int = 0
     events_published: int = 0
     error: str | None = None
+    # Whether running the same input again might succeed (a database error) or
+    # not (a file that is not text).
+    retryable: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """The result as JSON-friendly values."""
@@ -144,7 +147,9 @@ class HrIngestService:
             try:
                 text = content.decode("utf-8")
             except UnicodeDecodeError as error:
-                return self._record_failure(source, name, ValueError(f"not UTF-8 text: {error}"))
+                return self._record_failure(
+                    source, name, ValueError(f"not UTF-8 text: {error}"), retryable=False
+                )
             try:
                 parsed = parse_hr_file(text, self._reference_data())
                 rows_read = len(parsed.records) + len(parsed.rejections)
@@ -298,7 +303,9 @@ class HrIngestService:
         )
         return event_id
 
-    def _record_failure(self, source: str, source_name: str, error: Exception) -> IngestResult:
+    def _record_failure(
+        self, source: str, source_name: str, error: Exception, retryable: bool = True
+    ) -> IngestResult:
         _LOGGER.exception("ingest from %s %s failed", source, source_name)
         batch_id = str(uuid.uuid4())
         message = f"{type(error).__name__}: {error}"
@@ -308,8 +315,12 @@ class HrIngestService:
                 hub_store.finish_batch(connection, batch_id, "failed", error=message)
         except Exception:
             _LOGGER.exception("could not record the failed batch")
-            return IngestResult(None, source, source_name, "failed", error=message)
-        return IngestResult(batch_id, source, source_name, "failed", error=message)
+            return IngestResult(
+                None, source, source_name, "failed", error=message, retryable=retryable
+            )
+        return IngestResult(
+            batch_id, source, source_name, "failed", error=message, retryable=retryable
+        )
 
 
 def _validate_database_rows(

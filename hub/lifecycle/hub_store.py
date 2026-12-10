@@ -401,9 +401,33 @@ def add_audit(
             correlation_id, component, action, person_id, app_id, event_id,
             json.dumps(details, default=str) if details is not None else None,
         )  # fmt: skip
-    except pyodbc.IntegrityError:
+    except pyodbc.IntegrityError as error:
+        # Only a duplicate key means "already recorded"; any other integrity error
+        # (a bad JSON value, say) is a real failure and must not be hidden.
+        if not any(code in str(error) for code in _DUPLICATE_KEY_ERRORS):
+            raise
         return False
     return True
+
+
+_DUPLICATE_KEY_ERRORS = ("(2601)", "(2627)")
+
+
+def dead_letter_pending_operations(connection: pyodbc.Connection, event_id: int, error: str) -> int:
+    """Mark an event's still-pending operations dead-lettered. Returns how many.
+
+    Used when the last delivery of a message fails, so the hub's record agrees
+    with Service Bus, which is about to move the message to the dead-letter queue.
+    """
+    return int(
+        connection.execute(
+            "UPDATE dbo.provisioning_operation SET status = 'dead_lettered', last_error = ?, "
+            "updated_at = SYSUTCDATETIME(), completed_at = SYSUTCDATETIME() "
+            "WHERE event_id = ? AND status = 'pending'",
+            error[:2000],
+            event_id,
+        ).rowcount  # fmt: skip
+    )
 
 
 def reset_operations_for_retry(connection: pyodbc.Connection, event_id: int) -> int:

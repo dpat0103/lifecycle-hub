@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from functools import cache
 from typing import Any
 
@@ -66,8 +67,16 @@ def _provisioner() -> Provisioner:
     )
 
 
-def _event_message(message: func.ServiceBusMessage) -> LifecycleEventMessage | None:
-    """The lifecycle event in a delivered message, or None if it should be ignored."""
+def _event_message(
+    message: func.ServiceBusMessage, subscription: str
+) -> LifecycleEventMessage | None:
+    """The lifecycle event in a delivered message, or None for a smoke-check message.
+
+    Raises:
+        InvalidMessageError: If the message is not a lifecycle event. Raising
+            sends it back, and after MaxDeliveryCount it reaches the dead-letter
+            queue, where an operator can see it, instead of vanishing.
+    """
     properties = getattr(message, "application_properties", None) or getattr(
         message, "user_properties", None
     )
@@ -75,9 +84,29 @@ def _event_message(message: func.ServiceBusMessage) -> LifecycleEventMessage | N
         return None
     try:
         return LifecycleEventMessage.from_json(message.get_body().decode("utf-8"))
-    except (InvalidMessageError, UnicodeDecodeError):
-        # Retrying cannot fix a malformed message; log it and let it complete.
-        _LOGGER.exception("ignoring message %s: not a lifecycle event", message.message_id)
+    except (InvalidMessageError, UnicodeDecodeError) as error:
+        _LOGGER.error(
+            "message %s on %s is not a lifecycle event: %s", message.message_id, subscription, error
+        )
+        if int(message.delivery_count or 1) == 1:
+            try:
+                with connect(_settings().hub_sql_connection) as connection:
+                    hub_store.add_audit(
+                        connection,
+                        component=subscription,
+                        action="malformed_message",
+                        correlation_id=_uuid_or_none(message.correlation_id),
+                        details={"message_id": message.message_id, "error": str(error)},
+                    )
+            except Exception:
+                _LOGGER.exception("could not record the malformed message")
+        raise InvalidMessageError(str(error)) from error
+
+
+def _uuid_or_none(value: str | None) -> str | None:
+    try:
+        return str(uuid.UUID(value)) if value else None
+    except ValueError:
         return None
 
 
@@ -108,6 +137,10 @@ def hr_file_dropped(blob: func.InputStream) -> None:
     name = (blob.name or "unnamed").rsplit("/", 1)[-1]
     result = _ingest_service().run_file(name, blob.read())
     _LOGGER.info("HR file %s: %s", name, json.dumps(result.as_dict()))
+    if result.status == "failed" and result.retryable:
+        # Raising makes the host try the file again, and after five failures move
+        # it to the poison queue, instead of marking it done while unprocessed.
+        raise RuntimeError(f"ingesting HR file {name} failed: {result.error}")
 
 
 @app.route(route="api/ingest/run", methods=["POST"])
@@ -132,7 +165,7 @@ def app_provisioner(message: func.ServiceBusMessage) -> None:
     Raising abandons the message, so Service Bus redelivers it; after the
     subscription's MaxDeliveryCount it moves to the dead-letter queue.
     """
-    event = _event_message(message)
+    event = _event_message(message, "app-provisioner")
     if event is not None:
         _provisioner().handle(event, int(message.delivery_count or 1))
 
@@ -145,7 +178,7 @@ def app_provisioner(message: func.ServiceBusMessage) -> None:
 )
 def audit_writer(message: func.ServiceBusMessage) -> None:
     """Record a lifecycle event in the audit trail."""
-    event = _event_message(message)
+    event = _event_message(message, "audit-writer")
     if event is not None:
         record_event(_settings().hub_sql_connection, event)
 
@@ -158,7 +191,7 @@ def audit_writer(message: func.ServiceBusMessage) -> None:
 )
 def directory_sync(message: func.ServiceBusMessage) -> None:
     """Link the event's person to their directory account."""
-    event = _event_message(message)
+    event = _event_message(message, "directory-sync")
     settings = _settings()
     if event is not None and settings.fake_directory_path is not None:
         link_person(settings.hub_sql_connection, FakeDirectory(settings.fake_directory_path), event)

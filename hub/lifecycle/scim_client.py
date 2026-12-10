@@ -3,9 +3,21 @@
 Failures are sorted into two kinds, because they need opposite handling:
 
 * Transient: the app is down, slow, overloaded or erroring (network errors,
-  408, 429, 5xx). Retrying later can succeed, so the provisioner retries.
+  408, 429, 5xx), or answered with something that is not SCIM. Retrying later
+  can succeed, so the provisioner retries and, if it keeps failing, the
+  message ends in the dead-letter queue where an operator can resend it.
 * Permanent: the app understood the request and refused it (other 4xx).
   Retrying the same request cannot help, so the failure is recorded instead.
+
+401 and 403 count as transient. They mean the hub's credentials or the app's
+hosting are wrong (an expired token, or a stopped App Service, which answers
+403), not that this change is invalid, so the change must not be dropped: it
+waits in the dead-letter queue until the cause is fixed and it is resent.
+
+A 404 means "no such user" only for a single user's URL. A 404 from the Users
+collection means the hub is talking to the wrong URL or a gateway in front of
+the app, and reading it as "no accounts" would mark a leaver as done while
+their account stayed active, so it is transient.
 """
 
 from __future__ import annotations
@@ -23,7 +35,7 @@ from core.provisioning import PatchOperation
 USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User"
 PATCH_SCHEMA = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
 _PAGE_SIZE = 200
-_TRANSIENT_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
+_TRANSIENT_STATUSES = frozenset({401, 403, 404, 408, 429, 500, 502, 503, 504})
 
 
 class ScimError(Exception):
@@ -58,15 +70,25 @@ class ScimUser:
     roles: frozenset[str]
 
     @classmethod
-    def from_resource(cls, resource: dict[str, Any]) -> ScimUser:
-        """Read a SCIM User resource."""
-        return cls(
-            id=str(resource["id"]),
-            user_name=str(resource["userName"]),
-            external_id=resource.get("externalId"),
-            active=bool(resource.get("active", True)),
-            roles=frozenset(str(r["value"]) for r in resource.get("roles") or [] if "value" in r),
-        )
+    def from_resource(cls, resource: Any) -> ScimUser:
+        """Read a SCIM User resource.
+
+        Raises:
+            ScimTransientError: If the body is not a SCIM User, for example an
+                error page from a gateway in front of the app.
+        """
+        try:
+            return cls(
+                id=str(resource["id"]),
+                user_name=str(resource["userName"]),
+                external_id=resource.get("externalId"),
+                active=bool(resource.get("active", True)),
+                roles=frozenset(
+                    str(r["value"]) for r in resource.get("roles") or [] if "value" in r
+                ),
+            )
+        except (KeyError, TypeError, AttributeError) as error:
+            raise ScimTransientError(f"response is not a SCIM User: {error!r}") from error
 
 
 def _filter_value(value: str) -> str:
@@ -125,7 +147,7 @@ class ScimClient:
             response = self._http.request(method, path, headers=headers, **kwargs)
         except httpx.TransportError as error:
             raise ScimTransientError(f"{method} {path}: {type(error).__name__}: {error}") from error
-        if response.is_success or response.status_code == 404:
+        if response.is_success or (response.status_code == 404 and path.startswith("/Users/")):
             return response
         detail = _error_detail(response)
         message = f"{method} {path}: HTTP {response.status_code}: {detail}"
@@ -142,7 +164,7 @@ class ScimClient:
             correlation_id,
             params={"filter": f'{attribute} eq "{_filter_value(value)}"'},
         )
-        resources = response.json().get("Resources") or []
+        resources = _list_response(response)[1]
         return ScimUser.from_resource(resources[0]) if resources else None
 
     def find_by_external_id(
@@ -180,7 +202,7 @@ class ScimClient:
             "roles": [{"value": role} for role in roles],
         }
         response = self._request("POST", "/Users", correlation_id, json=body)
-        return ScimUser.from_resource(response.json())
+        return ScimUser.from_resource(_json_body(response))
 
     def patch_user(
         self, user_id: str, operations: Sequence[PatchOperation], correlation_id: str | None = None
@@ -194,7 +216,7 @@ class ScimClient:
         response = self._request("PATCH", f"/Users/{user_id}", correlation_id, json=body)
         if response.status_code == 404:
             raise ScimPermanentError(f"PATCH /Users/{user_id}: user not found", 404)
-        return ScimUser.from_resource(response.json())
+        return ScimUser.from_resource(_json_body(response))
 
     def list_users(self, correlation_id: str | None = None) -> list[ScimUser]:
         """Every user in the app, reading all pages."""
@@ -204,12 +226,37 @@ class ScimClient:
             response = self._request(
                 "GET", "/Users", correlation_id, params={"startIndex": start, "count": _PAGE_SIZE}
             )
-            page = response.json()
-            resources = page.get("Resources") or []
+            total, resources = _list_response(response)
             users.extend(ScimUser.from_resource(r) for r in resources)
-            if not resources or len(users) >= int(page.get("totalResults", 0)):
+            if not resources or len(users) >= total:
                 return users
             start += len(resources)
+
+
+def _json_body(response: httpx.Response) -> Any:
+    try:
+        return response.json()
+    except ValueError as error:
+        raise ScimTransientError(f"response is not JSON: {response.text[:200]!r}") from error
+
+
+def _list_response(response: httpx.Response) -> tuple[int, list[Any]]:
+    """The totalResults and Resources of a SCIM ListResponse.
+
+    Raises:
+        ScimTransientError: If the body is not a ListResponse, so that a page from
+            something other than the app is never read as "no users".
+    """
+    body = _json_body(response)
+    if not isinstance(body, dict) or "totalResults" not in body:
+        raise ScimTransientError(f"response is not a SCIM ListResponse: {str(body)[:200]}")
+    resources = body.get("Resources") or []
+    if not isinstance(resources, list):
+        raise ScimTransientError("ListResponse Resources is not a list")
+    try:
+        return int(body["totalResults"]), resources
+    except (TypeError, ValueError) as error:
+        raise ScimTransientError(f"ListResponse totalResults is not a number: {error}") from error
 
 
 def _error_detail(response: httpx.Response) -> str:

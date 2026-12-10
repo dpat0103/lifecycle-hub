@@ -18,6 +18,9 @@ from hrsim.actions import HrActions
 from hrsim.directory import FakeDirectoryFile
 from hrsim.hr_database import HrDatabase
 from lifecycle import hub_store
+from lifecycle.audit_writer import record_event
+from lifecycle.directory import FakeDirectory
+from lifecycle.directory_sync import link_person
 from lifecycle.events import LifecycleEventMessage
 from lifecycle.hr_source import HrDatabaseReader
 from lifecycle.ingest import HrIngestService
@@ -80,8 +83,11 @@ class Harness:
         for message in self.take_messages():
             self.provisioner.handle(message, delivery_count=1)
 
+    def connect(self) -> pyodbc.Connection:
+        return pyodbc.connect(self.hub_cs, autocommit=True)
+
     def scalar(self, sql: str, *params: object) -> object:
-        connection = pyodbc.connect(self.hub_cs, autocommit=True)
+        connection = self.connect()
         try:
             return connection.execute(sql, *params).fetchone()[0]
         finally:
@@ -240,3 +246,68 @@ def test_file_that_is_not_text_fails_the_batch(harness: Harness) -> None:
     result = harness.ingest.run_file("bad.csv", b"\xff\xfe\x00bad")
     assert result.status == "failed"
     assert harness.scalar("SELECT status FROM dbo.hr_ingest_batch") == "failed"
+
+
+def test_last_delivery_failing_for_any_reason_marks_operations_dead_lettered(
+    harness: Harness,
+) -> None:
+    harness.ingest.run_database()
+    [message, *_] = harness.take_messages()
+
+    def broken_client(*_: object) -> FakeScimApp:
+        raise RuntimeError("not a SCIM error")
+
+    harness.provisioner._client_factory = broken_client  # type: ignore[assignment]
+    with pytest.raises(RuntimeError):
+        harness.provisioner.handle(message, delivery_count=1)
+    assert harness.scalar("SELECT status FROM dbo.provisioning_operation") == "pending"
+    with pytest.raises(RuntimeError):
+        harness.provisioner.handle(message, delivery_count=3)
+    assert harness.scalar("SELECT status FROM dbo.provisioning_operation") == "dead_lettered"
+    assert "not a SCIM error" in str(
+        harness.scalar("SELECT last_error FROM dbo.provisioning_operation")
+    )
+
+
+def test_audit_writer_records_each_event_once(harness: Harness) -> None:
+    harness.ingest.run_database()
+    [message, *_] = harness.take_messages()
+    assert record_event(harness.hub_cs, message)
+    assert not record_event(harness.hub_cs, message)
+    assert (
+        harness.scalar("SELECT COUNT(*) FROM dbo.audit_entry WHERE component = 'audit-writer'") == 1
+    )
+
+
+def test_directory_sync_links_the_person(harness: Harness, tmp_path: Path) -> None:
+    harness.ingest.run_database()
+    [message, *_] = harness.take_messages()
+    directory = FakeDirectory(tmp_path / "dir.json")
+    object_id = link_person(harness.hub_cs, directory, message)
+    assert object_id is not None
+    assert (
+        harness.scalar(
+            "SELECT entra_object_id FROM dbo.person WHERE hr_worker_id = ?",
+            message.person["hr_worker_id"],
+        )
+        == object_id
+    )
+    link_person(harness.hub_cs, directory, message)  # linking again changes nothing
+    assert (
+        harness.scalar("SELECT COUNT(*) FROM dbo.audit_entry WHERE action = 'directory_linked'")
+        == 1
+    )
+
+
+def test_a_duplicate_audit_entry_is_skipped_but_other_errors_are_not(harness: Harness) -> None:
+    connection = harness.connect()
+    try:
+        assert hub_store.add_audit(connection, component="audit-writer", action="x", event_id=1)
+        assert not hub_store.add_audit(connection, component="audit-writer", action="x", event_id=1)
+        with pytest.raises(pyodbc.IntegrityError):
+            # details must be JSON; the CHECK constraint refuses this
+            connection.execute(
+                "INSERT INTO dbo.audit_entry (component, action, details) VALUES ('t', 't', 'no')"
+            )
+    finally:
+        connection.close()
