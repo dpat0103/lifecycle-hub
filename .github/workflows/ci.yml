@@ -1,0 +1,83 @@
+# Lint, type checks and unit tests on every push and pull request (Phase 1, T10).
+# Integration and end-to-end tests need the local stack (SQL Server, Azurite and
+# the Service Bus emulator) and stay local-only for now: scripts/test-integration.ps1
+# and scripts/run-scenarios.ps1.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python hub and tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            hub/requirements.txt
+            tools/requirements.txt
+
+      # pyodbc loads the unixODBC driver manager when imported, even in unit tests
+      # that never connect to a database.
+      - name: Install unixODBC
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends unixodbc
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check --output-format=github
+
+      - name: Format
+        run: ruff format --check
+
+      - name: Types
+        run: mypy
+
+      - name: Unit tests
+        run: pytest
+
+      # The three web pages are plain JavaScript with no build step, so a
+      # syntax error would otherwise only show up in a browser.
+      - name: Check page scripts
+        run: |
+          for file in tools/hrsim/web/*.js hub/console/*.js app/wwwroot/admin/*.js; do
+            node --check "$file"
+          done
+
+  dotnet:
+    name: C# Downstream App
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Format
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      # Tests that need SQL Server skip themselves without a connection string.
+      - name: Test
+        run: dotnet test --no-build --configuration Release
