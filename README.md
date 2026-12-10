@@ -4,7 +4,7 @@ When someone joins a company, changes roles or leaves, every system they use has
 
 Lifecycle Hub keeps an HR system of record, Microsoft Entra ID and downstream applications in agreement on who has access to what. It detects drift, fixes it according to policy, and keeps an audit history that answers "who had this access, when, and why."
 
-> **Status:** in development. Phase 1, a working local version, is in progress. See `docs/plans/`.
+> **Status:** Phase 1, a complete local version, works end to end on a developer machine, with reconciliation, the audit query and web pages for HR, operators and the app. Azure deployment is Phase 2. See `docs/plans/`.
 
 ## How it works
 
@@ -20,34 +20,39 @@ Python (Azure Functions) for the hub, C# and ASP.NET Core for the downstream app
 
 ## Running it locally
 
-Full setup instructions will be added as Phase 1 progresses. What works today:
+**Prerequisites:** Docker Desktop, PowerShell 7, Python 3.12, the .NET 10 SDK (pinned in `global.json`), Azure Functions Core Tools 4 and the Microsoft ODBC Driver 18 for SQL Server. Everything runs on your machine: SQL Server, Azure Storage and Service Bus run as local emulators in containers, and every person in the data is synthetic.
 
-**Prerequisites:** Python 3.12, the .NET 10 SDK (pinned in `global.json`), PowerShell 7 and Git.
-
-**Python hub checks**, from the repository root:
+From the repository root:
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
-ruff check
-ruff format --check
-mypy
-pytest
+pwsh scripts/dev-reset.ps1 -Seed 40     # containers, databases and 40 synthetic workers
+pwsh scripts/start-all.ps1              # the app, the hub and the HR simulator
 ```
 
-Until the first Python tests arrive (Phase 1, task T6), `pytest` reports that no tests were collected and exits with code 5. That is expected.
+Then open:
 
-**C# app checks**, from the repository root:
+* **HR simulator** at <http://localhost:7080/>: hire, move and terminate people, or drop a nightly file with bad rows
+* **Operator console** at <http://localhost:7071/console/>: watch every change flow through, follow a correlation ID, handle findings and dead letters, and ask who held a role when
+* **App admin page** at <http://localhost:5281/admin>: change the app directly, to create drift for reconciliation to find
+
+Run the demo scenarios with `pwsh scripts/run-scenarios.ps1`. `docs/demo-script.md` walks through them by hand, and `docs/runbook.md` covers stopping, resetting and troubleshooting.
+
+**Checks**, from the repository root:
 
 ```powershell
-dotnet build
-dotnet test
-dotnet format --verify-no-changes
+ruff check; ruff format --check; mypy; pytest      # Python lint, types and unit tests
+dotnet test; dotnet format --verify-no-changes     # C# tests and format
+pwsh scripts/test-integration.ps1                  # both against SQL Server (needs the containers)
 ```
 
 ## Documentation
 
+* `docs/architecture.md`: components, data flow and failure handling
+* `docs/runbook.md`: running, resetting and troubleshooting
+* `docs/demo-script.md`: the demo scenarios step by step
 * `docs/plans/`: the phase plans
 * `docs/adr/`: architecture decision records
 * `docs/glossary.md`: terms explained in plain language
