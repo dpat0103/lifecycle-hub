@@ -44,7 +44,7 @@ Each component can also run on its own, in the foreground, which is handy for wa
 | Operator console | <http://localhost:7071/console/> | Watch and operate the hub: overview and app health, people, events, operations, dead letters, ingest batches and quarantined rows, reconciliation findings, the role-holders report and correlation traces |
 | App admin page | <http://localhost:5281/admin> | Act as the app's own administrator. Changes here bypass the hub, so they create drift for reconciliation to find. Development only |
 
-The hub's operator endpoints (all audited):
+The hub's operator endpoints. Every one that changes something records an audit entry, and every POST needs `Content-Type: application/json`, so that other websites open in your browser cannot call them:
 
 * `POST /api/ingest/run`: read HR now instead of waiting for the timer
 * `POST /api/reconciliation/run`: reconcile now (409 if a run is already going)

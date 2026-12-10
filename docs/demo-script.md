@@ -15,7 +15,7 @@ Open three browser tabs:
 * **Console**: <http://localhost:7071/console/>
 * **App admin**: <http://localhost:5281/admin>
 
-Every person, name and email is synthetic. Wait for the console's overview to show 40 active people and 0 operations pending (about a minute after the start).
+Every person, name and email is synthetic. Wait for the console's overview to show the seeded people (most active, a few terminated) and 0 operations pending, about a minute after the start.
 
 The hub reads HR every 30 seconds. To skip the wait, press **Run ingest now** on the console's overview.
 

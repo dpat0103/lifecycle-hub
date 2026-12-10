@@ -59,8 +59,8 @@ Each system owns its own database (ADR 0003): `hr` for HR, `hub` for the hub and
 
 **Failures are visible.** SCIM errors are classified:
 
-* *Transient* (no connection, timeouts, 408, 429, 5xx, a non-SCIM reply): retried 1, 2, 4 and 8 seconds apart within a delivery, then the message is abandoned and Service Bus redelivers it. After 10 deliveries it moves to the dead-letter queue, and the operation becomes `dead_lettered`.
-* *Permanent* (other 4xx): the operation becomes `failed` with the app's error, and the message completes.
+* *Transient*: no connection, a timeout, 408, 429, 500, 502, 503, 504 or a reply that is not SCIM. Also 401 and 403, which mean the hub's credentials or the app's hosting are wrong rather than the change, and a 404 from the Users collection, which means the hub is talking to the wrong URL. These are retried 1, 2, 4 and 8 seconds apart within a delivery, then the message is abandoned and Service Bus redelivers it. After 10 deliveries it moves to the dead-letter queue, and the operation becomes `dead_lettered`.
+* *Permanent*: any other error status, such as 400 for invalid data or a 404 for one user that no longer exists. The operation becomes `failed` with the app's error, and the message completes.
 * *Conflict* (409, for example a userName taken by another account): treated as permanent and recorded for a person to look at.
 
 Failed and dead-lettered operations, quarantined rows and dead-lettered messages all appear on the operator console. An operator can resend once the cause is fixed. The runbook lists the retry windows.
