@@ -6,7 +6,7 @@ The project brief and all working rules live in AGENTS.md, shared with other cod
 
 ## Claude Code specifics
 
-* The active phase plan is `docs/plans/phase-1-local.md`. Read it at the start of every session.
+* The active phase plan is `docs/plans/phase-2-azure.md` (Phase 1, `docs/plans/phase-1-local.md`, is complete). Read it at the start of every session.
 * Workflow commands in `.claude/skills/`:
   * `/start-session` at the start of every session
   * `/plan-task <issue or task>` before any non-trivial change
