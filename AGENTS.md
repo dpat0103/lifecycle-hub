@@ -97,7 +97,7 @@ The owner of this repo is the designer and decision maker. AI assistants acceler
 * Application Insights and a Log Analytics workspace.
 * Entra ID app registrations:
   * Hub identity to call Microsoft Graph with the minimum application permissions (start with reading users and groups).
-  * Downstream App API registration that exposes an app role such as `Scim.Provision`, granted only to the hub's managed identity. The app validates Entra tokens on every SCIM request, so there is no shared bearer secret.
+  * Downstream App API registration that exposes the app roles `Scim.Provision` and `Audit.Read`, granted only to the hub's managed identity and declared in Bicep (ADR 0016). The app validates Entra tokens on every SCIM and audit request, so there is no shared bearer secret.
 * Budget with alerts on the subscription. Cost awareness is part of the design.
 
 Naming convention: `<type>-lifecyclehub-<env>`, for example `sb-lifecyclehub-dev`, `sql-lifecyclehub-dev`, `func-lifecyclehub-dev`.
@@ -141,10 +141,6 @@ Do not implement anything that depends on these until the owner decides. When de
 Items keep their original numbers so earlier references stay valid. Decided items are listed in Section 10.
 
 * **8. Entra ID write scope:** read only for reconciliation, or also disable accounts on leave. Until decided, directory sync and reconciliation only read the directory.
-* **14. Entra app registration for the Downstream App:** a documented bootstrap script the owner runs (as ADR 0005 assumed), or the Microsoft Graph Bicep extension.
-* **15. Token validation library in the app:** `Microsoft.Identity.Web`, or `Microsoft.AspNetCore.Authentication.JwtBearer` configured by hand.
-* **16. Network posture for Phase 2:** public endpoints (the SQL firewall must allow all Azure services, because Flex Consumption has no fixed outbound IP addresses), or private networking now. SQL uses Entra-only authentication either way.
-* **17. HR changes in Azure for the demo:** the HR simulator running locally against the Azure `hr` database, or the HR simulator deployed.
 
 ## 10. Decision log
 
@@ -164,6 +160,10 @@ Decisions made so far (details in `docs/adr/`):
 * Decisions 1 and 4: orphan and missing accounts are reported; role drift and active leavers are auto-remediated (ADR 0013).
 * Decision 10: the Downstream App runs on Linux App Service, Basic tier (ADR 0014).
 * Decision 11: the hub runs on the Azure Functions Flex Consumption plan (ADR 0015).
+* Decision 14: the Downstream App's Entra app registration, its app roles and their grants to the hub are declared in Bicep with the Microsoft Graph extension (ADR 0016).
+* Decision 15: the Downstream App validates Entra tokens with ASP.NET Core's JwtBearer handler, configured explicitly (ADR 0017).
+* Decision 16: Phase 2 uses public endpoints with key and password authentication turned off for SQL and Service Bus, and for Storage and deployments where the platform allows, so Entra identity is the gate; the hub's HTTP endpoints keep function keys until Phase 3 (ADR 0018).
+* Decision 17: the HR simulator runs locally against the Azure `hr` database with the owner's Entra sign-in (ADR 0019).
 
 ## 11. Testing strategy
 
