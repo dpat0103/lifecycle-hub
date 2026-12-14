@@ -90,8 +90,8 @@ The owner of this repo is the designer and decision maker. AI assistants acceler
 * One resource group per environment (start with `dev`).
 * Azure SQL logical server with three databases: `hr`, `hub`, `app`. Separate databases on purpose, so each system owns its data like real systems do. Check the Azure SQL free offer and serverless tier to control cost.
 * Service Bus namespace (Standard) with topic `lifecycle-events` and one subscription per consumer.
-* Function App (Python) for ingest, provisioner, directory sync, audit writer and reconciliation.
-* App Service or Container Apps for the C# Downstream App (owner decides).
+* Function App (Python, Flex Consumption plan) for ingest, provisioner, directory sync, audit writer and reconciliation (ADR 0015).
+* App Service (Linux, Basic tier) for the C# Downstream App (ADR 0014).
 * Storage account for the HR file drop and Functions storage.
 * Key Vault for any secret that cannot be replaced with managed identity.
 * Application Insights and a Log Analytics workspace.
@@ -141,8 +141,10 @@ Do not implement anything that depends on these until the owner decides. When de
 Items keep their original numbers so earlier references stay valid. Decided items are listed in Section 10.
 
 * **8. Entra ID write scope:** read only for reconciliation, or also disable accounts on leave. Until decided, directory sync and reconciliation only read the directory.
-* **10. Downstream App hosting:** App Service or Container Apps.
-* **11. Function hosting plan** for the Python hub.
+* **14. Entra app registration for the Downstream App:** a documented bootstrap script the owner runs (as ADR 0005 assumed), or the Microsoft Graph Bicep extension.
+* **15. Token validation library in the app:** `Microsoft.Identity.Web`, or `Microsoft.AspNetCore.Authentication.JwtBearer` configured by hand.
+* **16. Network posture for Phase 2:** public endpoints (the SQL firewall must allow all Azure services, because Flex Consumption has no fixed outbound IP addresses), or private networking now. SQL uses Entra-only authentication either way.
+* **17. HR changes in Azure for the demo:** the HR simulator running locally against the Azure `hr` database, or the HR simulator deployed.
 
 ## 10. Decision log
 
@@ -160,6 +162,8 @@ Decisions made so far (details in `docs/adr/`):
 * Decision 12: a development-only bearer token for the local SCIM endpoint that cannot be enabled outside Development (ADR 0011).
 * Decisions 2 and 3: leavers are deactivated immediately and kept with their roles; movers get new roles granted before old roles are removed, in one operation (ADR 0012).
 * Decisions 1 and 4: orphan and missing accounts are reported; role drift and active leavers are auto-remediated (ADR 0013).
+* Decision 10: the Downstream App runs on Linux App Service, Basic tier (ADR 0014).
+* Decision 11: the hub runs on the Azure Functions Flex Consumption plan (ADR 0015).
 
 ## 11. Testing strategy
 
@@ -203,7 +207,7 @@ Decisions made so far (details in `docs/adr/`):
 The current phase plan lives in `docs/plans/`. Work only on the active phase unless the owner says otherwise.
 
 * **Phase 1, local MVP (Dec 9 to 17):** repo, local stack, schemas, synthetic HR data, core logic, C# app with SCIM, hub wiring. Joiner, mover and leaver work end to end locally, plus duplicate handling, bad row quarantine and app-down retry. Plan: `docs/plans/phase-1-local.md`.
-* **Phase 2, first Azure slice (by Dec 20):** Bicep for the core resources, managed identity, Entra ID token validation in the C# app, and the joiner scenario working in Azure.
+* **Phase 2, first Azure slice (by Dec 20):** Bicep for the core resources, managed identity, Entra ID token validation in the C# app, and the joiner scenario working in Azure. Plan: `docs/plans/phase-2-azure.md`.
 * **Phase 3, complete system (Dec 21 to Jan 1):** reconciliation and findings, Microsoft Graph integration, audit reporting, Application Insights dashboards and alerts, CI/CD with OIDC. Each feature is built locally and deployed continuously.
 * **Phase 4, demo ready (Jan 2 to 5):** every demo scenario end to end in Azure, rebuild from Bicep, architecture diagram, ADRs complete, README, recorded backup demo.
 
