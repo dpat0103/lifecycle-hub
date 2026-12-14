@@ -66,6 +66,7 @@ After the owner decides, draft one ADR per decision and update `AGENTS.md` Secti
 * Linux App Service plan (Basic) and the Downstream App web app on .NET 10, with a system-assigned identity and `alwaysOn: true`, which is off by default (ADR 0014)
 * Flex Consumption plan and the hub function app on Python 3.12, with a system-assigned identity (ADR 0015)
 * Hub app settings for Azure, including a slower `HR_INGEST_SCHEDULE` than the local 30 seconds. A timer that queries SQL around the clock stops serverless databases from auto-pausing and could use up the free offer's monthly allowance early. Check the free offer's limits and what happens when they run out
+* The Downstream App's Entra app registration, service principal, `Scim.Provision` and `Audit.Read` app roles, and their grants to the hub's identity, with the Microsoft Graph extension and `bicepconfig.json` (ADR 0016)
 * Role assignments for each identity, each one commented with why it is needed (`AGENTS.md` Section 3, least privilege)
 * A budget on the resource group
 * If T5 keeps the file drop: the Event Grid subscription for the `hr-drop` container. It can only be created after the hub is deployed, so it goes in a later deployment step (T7)
@@ -104,7 +105,7 @@ ADR 0015 names two risks. Check both before changing any hub code:
 * Add an Entra ID JWT scheme (library per decision 15) that validates the issuer (our tenant), the audience (the app registration) and the app roles `Scim.Provision` and `Audit.Read`
 * `ScimAuthentication.EnsureConfigured` accepts either Entra auth or dev auth, and dev auth still only in Development (ADR 0011)
 * The app's SQL connection uses its managed identity, set as configuration only
-* The app registration and its app roles, assigned to the hub's managed identity, per decision 14. The hub gets both roles: `Scim.Provision` to provision accounts, and `Audit.Read` because the role-holders report reads the app's audit API. Record both grants for the least-privilege record
+* Wire the app to the app registration that T2 declares (ADR 0016). The hub gets both roles: `Scim.Provision` to provision accounts, and `Audit.Read` because the role-holders report reads the app's audit API. Record both grants for the least-privilege record
 
 **Done when:** xUnit tests with locally signed tokens cover a valid token, wrong audience, wrong issuer, expired token and missing role (401 and 403 in SCIM error format), and the existing contract tests still pass.
 

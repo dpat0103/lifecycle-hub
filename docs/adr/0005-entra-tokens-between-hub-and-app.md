@@ -27,5 +27,5 @@ Removing stored secrets removes a whole class of risk. Granting access through a
 
 ## Consequences
 
-* Requires Entra ID app registration setup, done by the owner and documented as a bootstrap step.
+* Requires Entra ID app registration setup. Amended by ADR 0016: the registration and its role grants are declared in Bicep, not done as a manual bootstrap step.
 * Local development needs a separate, development-only approach that cannot be enabled in Azure.
