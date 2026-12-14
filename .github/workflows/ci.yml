@@ -88,3 +88,33 @@ jobs:
       # Tests that need SQL Server skip themselves without a connection string.
       - name: Test
         run: dotnet test --no-build --configuration Release
+
+  bicep:
+    name: Bicep infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Builds and lints the templates only. Nothing signs in to Azure here; the
+    # owner deploys (CLAUDE.md), and GitHub deployments with OIDC are Phase 3.
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Azure CLI is preinstalled on GitHub's Ubuntu runners; this fetches
+      # the current Bicep compiler.
+      - name: Install Bicep
+        run: az bicep install
+
+      - name: Build
+        run: az bicep build --file infra/main.bicep --stdout > /dev/null
+
+      # bicepconfig.json raises the rules that matter to errors, so Build already
+      # fails on them; Lint also lists warnings, such as an old API version.
+      - name: Lint
+        run: az bicep lint --file infra/main.bicep
+
+      # The parameter file reads owner-specific values from environment
+      # variables at deploy time; placeholders let CI check that it compiles.
+      - name: Build parameters
+        env:
+          LIFECYCLEHUB_SQL_ADMIN_GROUP_ID: 00000000-0000-0000-0000-000000000000
+          LIFECYCLEHUB_BUDGET_EMAIL: ci@example.com
+        run: az bicep build-params --file infra/params/dev.bicepparam --stdout > /dev/null
