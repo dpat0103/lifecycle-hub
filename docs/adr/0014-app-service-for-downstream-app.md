@@ -33,3 +33,4 @@ App Service is the shortest path to a working, secret-free deployment. No Docker
 * The app's Azure SQL connection uses its managed identity (`Authentication=Active Directory Managed Identity` in the connection string), so no SQL password exists.
 * Azure chooses which .NET 10 patch version runs. If the app ever needs a specific patch, the fallback is a custom container on the same plan.
 * The Basic plan could also host the Function App, which is the fallback if ADR 0015 has to be revisited.
+* Update, 2026-12-14 (T2): the trial subscription has no B1 quota, so dev runs on the Free (F1) tier without Always On. Basic stays available through a Bicep parameter (ADR 0021).

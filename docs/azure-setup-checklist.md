@@ -164,7 +164,7 @@ These come later, from Bicep or scripts:
 
 ## 10. Rough running cost (check current prices)
 
-While the resource group exists, the fixed costs are mostly the **App Service Basic plan** and the **Service Bus Standard namespace**, roughly a few tens of dollars a month in total. The SQL databases (free offer), the Flex Consumption function app (monthly free grant), storage and a little logging should cost close to nothing at demo volumes. Check the Azure pricing calculator for your region, and delete the resource group between work sessions if cost matters.
+While the resource group exists, the fixed cost is mostly the **Service Bus Standard namespace**. dev runs the App Service plan on the Free tier (ADR 0021); on Basic it adds a fixed monthly charge, roughly a few tens of dollars a month with Service Bus. The SQL databases (free offer), the Flex Consumption function app (monthly free grant), storage and a little logging should cost close to nothing at demo volumes. Check the Azure pricing calculator for your region, and delete the resource group between work sessions if cost matters.
 
 ## Done when
 

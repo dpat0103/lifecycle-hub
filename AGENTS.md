@@ -91,7 +91,7 @@ The owner of this repo is the designer and decision maker. AI assistants acceler
 * Azure SQL logical server with three databases: `hr`, `hub`, `app`. Separate databases on purpose, so each system owns its data like real systems do. Check the Azure SQL free offer and serverless tier to control cost.
 * Service Bus namespace (Standard) with topic `lifecycle-events` and one subscription per consumer.
 * Function App (Python, Flex Consumption plan) for ingest, provisioner, directory sync, audit writer and reconciliation (ADR 0015).
-* App Service (Linux, Basic tier) for the C# Downstream App (ADR 0014).
+* App Service (Linux, Basic tier) for the C# Downstream App (ADR 0014). dev runs on the Free tier (ADR 0021).
 * Storage account for the HR file drop and Functions storage.
 * Key Vault for any secret that cannot be replaced with managed identity.
 * Application Insights and a Log Analytics workspace.
@@ -165,6 +165,7 @@ Decisions made so far (details in `docs/adr/`):
 * Decision 16: Phase 2 uses public endpoints with key and password authentication turned off for SQL and Service Bus, and for Storage and deployments where the platform allows, so Entra identity is the gate; the hub's HTTP endpoints keep function keys until Phase 3 (ADR 0018).
 * Decision 17: the HR simulator runs locally against the Azure `hr` database with the owner's Entra sign-in (ADR 0019).
 * In Azure, the hub's ingest and reconciliation timers run once a day so the free serverless databases can pause, and demos start them on demand (ADR 0020).
+* The dev Downstream App runs on the Free (F1) App Service tier because the trial subscription has no Basic quota; Basic stays one parameter away (ADR 0021).
 
 ## 11. Testing strategy
 

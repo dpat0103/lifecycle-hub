@@ -44,6 +44,13 @@ param hrIngestSchedule string
 @description('NCRONTAB schedule (with seconds) for reconciliation in Azure (ADR 0020).')
 param reconciliationSchedule string
 
+@description('App Service plan size for the Downstream App: F1 (free, no Always On) or B1 (Basic, ADR 0014). See ADR 0021.')
+@allowed([
+  'F1'
+  'B1'
+])
+param appServiceSku string
+
 var baseName = 'lifecyclehub-${environmentName}'
 var tags = {
   project: 'lifecycle-hub'
@@ -109,6 +116,7 @@ module appService 'modules/appservice.bicep' = {
     tags: tags
     sqlServerFqdn: sql.outputs.serverFqdn
     logAnalyticsWorkspaceId: monitoring.outputs.workspaceId
+    sku: appServiceSku
   }
 }
 
