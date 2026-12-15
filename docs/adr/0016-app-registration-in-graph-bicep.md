@@ -33,3 +33,4 @@ The grant has to happen on every rebuild, so it belongs in the deployment, not i
 * App registrations live in the tenant, not in the resource group. Deleting the resource group leaves the registration and its service principal behind. The runbook's teardown must remove them, or say they are reused on the next deployment.
 * The Graph resources and `bicepconfig.json` belong to Phase 2 task T2, with the rest of the Bicep.
 * With v2 tokens the audience is the client ID, so the hub can request a token for the client ID and an identifier URI (Application ID URI) may not be needed. Setting `api://<client id>` on the same resource is also a self-reference in Bicep. Verify in T2 whether one is needed, and which formats the tenant accepts.
+* Update, 2026-12-14 (T2): no identifier URI is set. The hub requests a token for `<client id>/.default`, and v2 tokens carry the client ID as their audience. T6 confirms this with a real token from the hub's managed identity.

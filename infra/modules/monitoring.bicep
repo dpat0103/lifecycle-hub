@@ -37,3 +37,6 @@ resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
 
 output appInsightsName string = appInsights.name
 output appInsightsId string = appInsights.id
+// Not a secret: it lets a client send telemetry but not read any (phase-2-azure.md).
+output appInsightsConnectionString string = appInsights.properties.ConnectionString
+output workspaceId string = workspace.id

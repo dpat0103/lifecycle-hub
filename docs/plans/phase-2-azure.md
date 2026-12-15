@@ -63,7 +63,7 @@ After the owner decides, draft one ADR per decision and update `AGENTS.md` Secti
 * Storage account for the Functions host, the Flex deployment container and the `hr-drop` container. Shared key access off if Flex Consumption allows it (verify)
 * Service Bus namespace (Standard), topic `lifecycle-events` and the `app-provisioner`, `audit-writer` and `directory-sync` subscriptions, matching `infra/local/servicebus-config.json` (without the local `smoke` subscription)
 * Azure SQL logical server with Entra-only authentication and an Entra admin group or user, plus the `hr`, `hub` and `app` databases on serverless, using the free offer if available
-* Linux App Service plan (Basic) and the Downstream App web app on .NET 10, with a system-assigned identity and `alwaysOn: true`, which is off by default (ADR 0014)
+* Linux App Service plan (Basic) and the Downstream App web app on .NET 10, with a system-assigned identity and `alwaysOn: true`, which is off by default (ADR 0014). The plan size is a parameter, with F1 as a fallback (ADR 0021)
 * Flex Consumption plan and the hub function app on Python 3.12, with a system-assigned identity (ADR 0015)
 * Hub app settings for Azure, including a slower `HR_INGEST_SCHEDULE` than the local 30 seconds. A timer that queries SQL around the clock stops serverless databases from auto-pausing and could use up the free offer's monthly allowance early. Check the free offer's limits and what happens when they run out
 * The Downstream App's Entra app registration, service principal, `Scim.Provision` and `Audit.Read` app roles, and their grants to the hub's identity, with the Microsoft Graph extension and `bicepconfig.json` (ADR 0016)

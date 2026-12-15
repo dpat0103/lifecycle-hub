@@ -14,13 +14,12 @@ param subscriptionNames string[] = [
   'directory-sync'
 ]
 
-// How long an unhandled event waits before it is dead-lettered. One hour is
-// copied from the local emulator, which allows no more than that. Azure has no
-// such limit, so here it is a real choice: if the hub is down or failing for
-// longer than an hour, pending events move to the dead-letter queue (visible on
-// the console's Dead letters page, and resendable) instead of waiting.
-// TODO(owner): keep one hour, or allow longer in Azure (for example P1D)?
-var messageTimeToLive = 'PT1H'
+// How long an unhandled event waits before it is dead-lettered. The local
+// emulator allows at most one hour. Azure allows much longer; one day was
+// chosen so that a hub that is broken for a debugging session doesn't
+// dead-letter every pending event. Past a day, events move to the dead-letter queue (visible on the
+// console's Dead letters page, and resendable) instead of waiting.
+var messageTimeToLive = 'P1D'
 
 resource namespace 'Microsoft.ServiceBus/namespaces@2026-01-01' = {
   name: namespaceName
