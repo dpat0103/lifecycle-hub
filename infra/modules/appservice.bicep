@@ -1,8 +1,9 @@
-// Linux App Service plan (Free or Basic, ADR 0021) and the web app that hosts the C# Downstream
-// App (ADR 0014). The app reaches its SQL database with its own system-assigned
-// managed identity, so no password appears in any setting (ADR 0018). Its
-// database user is created by a script in T4, and Entra token validation for
-// SCIM and audit calls arrives in T6 (ADR 0017).
+// Linux App Service plan (Basic, or Free as a fallback, ADR 0021) and the web
+// app that hosts the C# Downstream App (ADR 0014). The app reaches its SQL
+// database with its own system-assigned managed identity, so no password
+// appears in any setting (ADR 0018). Its database user is created by a script
+// in T4, and Entra token validation for SCIM and audit calls arrives in T6
+// (ADR 0017).
 
 param planName string
 param siteName string
@@ -11,8 +12,8 @@ param tags object
 param sqlServerFqdn string
 param logAnalyticsWorkspaceId string
 
-// F1 is free but has no Always On and a daily CPU quota; B1 is the tier ADR 0014
-// chose. dev uses F1 because the trial subscription has no B1 quota (ADR 0021).
+// B1 is the tier ADR 0014 chose. F1 is a free fallback with no Always On and a
+// daily CPU quota (ADR 0021).
 @allowed([
   'F1'
   'B1'
@@ -54,7 +55,7 @@ resource site 'Microsoft.Web/sites@2025-03-01' = {
       linuxFxVersion: 'DOTNETCORE|10.0'
       // Off by default. Without it the app unloads after 20 idle minutes and the
       // first SCIM call after a quiet spell waits for a cold start (ADR 0014).
-      // The Free tier rejects it, so there the cold start is accepted (ADR 0021).
+      // The Free tier rejects it, so on F1 the cold start is accepted (ADR 0021).
       alwaysOn: sku != 'F1'
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'

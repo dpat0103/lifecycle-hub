@@ -44,7 +44,7 @@ param hrIngestSchedule string
 @description('NCRONTAB schedule (with seconds) for reconciliation in Azure (ADR 0020).')
 param reconciliationSchedule string
 
-@description('App Service plan size for the Downstream App: F1 (free, no Always On) or B1 (Basic, ADR 0014). See ADR 0021.')
+@description('App Service plan size for the Downstream App: B1 (Basic, ADR 0014) or F1 (free, no Always On, a daily CPU quota). See ADR 0021.')
 @allowed([
   'F1'
   'B1'

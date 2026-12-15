@@ -30,7 +30,6 @@ param budgetAlertEmails = [
 param hrIngestSchedule = '0 0 2 * * *'
 param reconciliationSchedule = '0 30 2 * * *'
 
-// The trial subscription has no B1 quota, so dev runs the Downstream App on the
-// free F1 tier: no Always On, so a cold start after 20 idle minutes, and a
-// 60 CPU-minute daily quota (ADR 0021). B1 needs only this line changed.
-param appServiceSku = 'F1'
+// B1 keeps the Downstream App awake for dry runs and the demo. F1 is free but
+// sleeps after 20 idle minutes and has a 60 CPU-minute daily quota (ADR 0021).
+param appServiceSku = 'B1'

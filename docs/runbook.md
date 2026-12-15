@@ -164,8 +164,8 @@ az rest --method delete --url "https://graph.microsoft.com/v1.0/applications(uni
 
 | Resource | Idle cost |
 | --- | --- |
-| App Service plan, Free F1 (dev) | Nothing. The app sleeps after 20 idle minutes, so the first request after a break is slow, and it stops with HTTP 403 until midnight UTC if it uses 60 CPU minutes in a day (ADR 0021). Before a demo, open the app's URL to wake it. With `appServiceSku = 'B1'`, a fixed hourly charge while the plan exists, the largest idle cost |
-| Service Bus Standard namespace | A fixed monthly base charge |
+| App Service plan, Basic B1 | A fixed hourly charge while the plan exists, whether or not the app runs (about $13 a month in Central US). The largest idle cost. With `appServiceSku = 'F1'` it's free, but the app sleeps after 20 idle minutes and stops with HTTP 403 until midnight UTC after 60 CPU minutes in a day (ADR 0021) |
+| Service Bus Standard namespace | A fixed monthly base charge, covered for 12 months by the pay-as-you-go free services (750 base-unit hours a month) |
 | Function app, Flex Consumption | Nothing while idle (no always-ready instances); executions draw on a monthly free grant |
 | SQL databases `hr`, `hub`, `app` | Nothing within the free offer. Each database pauses after 15 minutes without activity, and pauses until next month if its monthly allowance runs out, instead of billing. The hub's timers run once a day for this reason (ADR 0020); during a demo, start ingest and reconciliation on demand |
 | Log Analytics and Application Insights | Pay per GB ingested; capped at 1 GB a day |
