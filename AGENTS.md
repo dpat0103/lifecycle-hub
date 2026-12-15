@@ -230,7 +230,8 @@ The shared engineering standards at the end of this file are the rules for issue
 * Each phase is a GitHub milestone (Phase 1 to Phase 4). Phase plan tasks (T0, T1 and so on) map to issues.
 * Bugs found by deliberately breaking the system are logged the same way as any other bug.
 * Decision issues hold the discussion for an item in Section 9 and close with a link to the ADR.
-* **Labels (temporary difference):** this repository still uses its original type labels, `feature`, `bug`, `chore`, `docs`, `decision` and `test`, instead of the shared `type:` labels. Use them until the labels are migrated.
+* **Labels:** new issues use the shared `type:` and `priority:` labels. Issues opened before #43 still carry the original labels (`feature`, `bug`, `chore`, `docs`, `decision`, `test`) Relabeling them is not planned yet.
+* **Project details in issues:** feature issues name the phase and task id (for example Phase 2, T3) and any Section 9 decisions they depend on. Decision issues name their Section 9 item. Bug issues say how the bug was found (normal use, a test, or deliberately breaking the system).
 
 ### Branch protection
 * GitHub Free cannot enforce branch protection on a private repository, so nothing on GitHub stops a push to `main`. The rule still applies: every change arrives through a pull request, and the owner's Claude Code settings block pushes straight to `main`.
@@ -240,7 +241,7 @@ The shared engineering standards at the end of this file are the rules for issue
 * This repository has no standing agreement for AI attribution, so commits, pull requests and issues carry none (standards section 7). `docs/ai-workflow.md` describes how assistants are used across the project as a whole.
 
 ### Pull requests
-* This repository keeps its own pull request template. Fill in every section.
+* This repository uses the shared pull request template and issue forms from dpat0103/.github. Fill in every section.
 * Changes to the HR simulator, operator console or app admin pages include before-and-after screenshots made with synthetic data (standards section 8).
 * The owner reviews every PR before merging, including AI-written ones, and leaves review comments where something needed explanation or change.
 
