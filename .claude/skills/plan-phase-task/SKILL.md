@@ -1,5 +1,5 @@
 ---
-name: plan-task
+name: plan-phase-task
 description: Produce a reviewable plan for a task or issue before any code is written. Covers approach, alternatives, tradeoffs, files, tests and open decisions.
 argument-hint: [issue number or phase task id]
 disable-model-invocation: true
