@@ -35,6 +35,7 @@ param reconciliationSchedule = '0 30 2 * * *'
 param appServiceSku = 'B1'
 
 // The subscription has no App Service quota in centralus and a quota request
-// was declined, so only the Downstream App runs in eastus2, which has B1 quota.
+// was declined, so only the Downstream App runs in westus2, which has B1 quota
+// (eastus2 showed quota on the portal but failed the deployment's check).
 // Its SQL database stays in centralus (ADR 0021).
-param appServiceLocation = 'eastus2'
+param appServiceLocation = 'westus2'
