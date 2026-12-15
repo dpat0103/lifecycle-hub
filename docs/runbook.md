@@ -1,6 +1,6 @@
 # Runbook
 
-How to run, reset and troubleshoot Lifecycle Hub on a developer machine. Azure deployment arrives in Phase 2 and will be added here then.
+How to run, reset and troubleshoot Lifecycle Hub on a developer machine, and how to deploy it to Azure (see [Azure](#azure)).
 
 ## Prerequisites
 
@@ -97,3 +97,53 @@ Integration tests use their own `*_test` databases, so they never touch the data
 **`dotnet test` fails because a DLL is locked.** An older copy of the app is running from `bin`. `start-app.ps1` runs the app from `.local/app-run`, so stop that stray process and use the script.
 
 **A reconciliation finding should stay open.** Accept it with a note (`accepted`). Later runs keep it accepted while the difference remains. **Resolved** (`manually_resolved`) records that it was fixed outside the hub.
+
+## Azure
+
+Phase 2 is being built in steps, so this section grows with each task. The owner runs every command here; AI assistants never create, change or delete Azure resources (`CLAUDE.md`). One-time setup of the subscription and tools is in `docs/azure-setup-checklist.md`.
+
+### Deploy the infrastructure
+
+`infra/main.bicep` describes every resource, and `infra/params/dev.bicepparam` holds the dev values. Three values that belong to your tenant and machine are read from environment variables, so they never enter the repository. Set them in the PowerShell window you deploy from:
+
+```powershell
+$env:LIFECYCLEHUB_SQL_ADMIN_GROUP_ID = az ad group show --group sqladmins-lifecyclehub-dev --query id --output tsv
+$env:LIFECYCLEHUB_OWNER_IP = Invoke-RestMethod https://api.ipify.org   # your public IPv4 address, for the SQL firewall; any "what is my IP" service works
+$env:LIFECYCLEHUB_BUDGET_EMAIL = '<address for budget alerts>'
+```
+
+Create the empty resource group once, preview the change, then deploy:
+
+```powershell
+az group create --name rg-lifecyclehub-dev --location centralus
+az deployment group what-if --resource-group rg-lifecyclehub-dev --parameters infra/params/dev.bicepparam
+az deployment group create --resource-group rg-lifecyclehub-dev --parameters infra/params/dev.bicepparam --name lifecyclehub-dev
+```
+
+Running the deployment again is safe: it changes only what differs from the templates.
+
+When your public IP address changes, set `LIFECYCLEHUB_OWNER_IP` again and rerun the deployment; it updates the `AllowOwner` SQL firewall rule in place. Deploying with the variable unset leaves an existing rule as it is, because deployments only add and change, never remove.
+
+The `budgetStartDate` parameter defaults to the first of the current month, because the budget API rejects a start date in an earlier month on a new budget.
+
+If a deployment reports that a storage, SQL or Service Bus name is taken, set `globalNameSuffix` in the parameter file to a few lowercase letters or digits.
+
+### Tear down
+
+```powershell
+az group delete --name rg-lifecyclehub-dev
+```
+
+This deletes everything, including the data in the three databases. A deployment recreates it all.
+
+### What costs money while idle
+
+| Resource | Idle cost |
+| --- | --- |
+| Service Bus Standard namespace | A fixed monthly base charge |
+| SQL databases `hr`, `hub`, `app` | Nothing within the free offer. Each database pauses after 15 minutes without activity, and pauses until next month if its monthly allowance runs out, instead of billing |
+| Log Analytics and Application Insights | Pay per GB ingested; capped at 1 GB a day |
+| Storage account | Pennies |
+| Resource group budget | Free; sends alerts at 50%, 80% and 100% of actual cost and 100% of forecast |
+
+Check current prices in the Azure pricing calculator for your region. Deleting the resource group between work sessions brings the cost to zero.
