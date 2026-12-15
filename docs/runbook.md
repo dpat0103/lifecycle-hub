@@ -106,7 +106,7 @@ Phase 2 is being built in steps, so this section grows with each task. The owner
 
 `infra/main.bicep` describes every resource, and `infra/params/dev.bicepparam` holds the dev values.
 
-Deploy as the `deployer@<tenant domain>` work account from `docs/azure-setup-checklist.md`, step 8, not your personal Microsoft account: the deployment creates the Downstream App's app registration, which personal accounts can't deploy (ADR 0016). Check with `az account show --query user.name`. Three values that belong to your tenant and machine are read from environment variables, so they never enter the repository. Set them in the PowerShell window you deploy from:
+Deploy as the `deployer@<tenant domain>` work account from `docs/azure-setup-checklist.md`, step 8, not your personal Microsoft account: the deployment creates the Downstream App's app registration, which personal accounts can't deploy (ADR 0016). Check with `az account show --query user.name`. Three values that belong to your tenant and machine are read from environment variables, so they never enter the repository. Set them in the PowerShell window you deploy from. They last only as long as that window, so set them again in a new one:
 
 ```powershell
 $env:LIFECYCLEHUB_SQL_ADMIN_GROUP_ID = az ad group show --group sqladmins-lifecyclehub-dev --query id --output tsv
@@ -114,15 +114,18 @@ $env:LIFECYCLEHUB_OWNER_IP = Invoke-RestMethod https://api.ipify.org   # your pu
 $env:LIFECYCLEHUB_BUDGET_EMAIL = '<address for budget alerts>'
 ```
 
-Create the empty resource group once, preview the change, then deploy:
+Create the empty resource group once, check and preview the change, then deploy. `validate` runs Azure's pre-deployment checks, including App Service quota, and creates nothing:
 
 ```powershell
 az group create --name rg-lifecyclehub-dev --location centralus
+az deployment group validate --resource-group rg-lifecyclehub-dev --parameters infra/params/dev.bicepparam --query properties.provisioningState
 az deployment group what-if --resource-group rg-lifecyclehub-dev --parameters infra/params/dev.bicepparam
 az deployment group create --resource-group rg-lifecyclehub-dev --parameters infra/params/dev.bicepparam --name lifecyclehub-dev
 ```
 
-Running the deployment again is safe: it changes only what differs from the templates.
+Running the deployment again is safe: it changes only what differs from the templates. The first dev deployment, on 2026-12-14, was named `t2-initial`; use `lifecyclehub-dev` from now on, and read outputs from whichever name you deployed with.
+
+What-if on a deployed environment lists some `Modify` and `Unsupported` entries that aren't real changes: properties Azure fills with defaults (Service Bus and storage settings, extra diagnostic log categories that stay disabled), site settings the preview can't read back, the budget's start date expression, and role assignments whose names depend on the hub's identity. Treat `Create` or `Delete` of a whole resource, or a change to a value the templates set, as real.
 
 What-if doesn't preview the Microsoft Graph resources (the app registration, its service principal and the hub's two role grants); Azure doesn't support what-if for them. They are checked only when the deployment runs. If the deployment fails on `hubScimProvision` or `hubAuditRead`:
 

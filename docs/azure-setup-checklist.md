@@ -12,7 +12,7 @@ Run every command yourself in PowerShell. Per `CLAUDE.md`, the AI never runs com
 2. Signing up creates two things:
    * an **Entra ID tenant** (the "Default Directory"), where you are a Global Administrator, which covers the plan's requirement to create app registrations and grant app roles
    * a **subscription**, which is what gets billed
-3. **Free trial or pay-as-you-go?** The free trial has a credit limit and an end date, and when it ends, resources stop until you upgrade. For a project that runs past the trial, upgrade to pay-as-you-go (portal → *Subscriptions* → your subscription → *Upgrade*). The budget alert in step 4 is your safety net, not the trial limit.
+3. **Free trial or pay-as-you-go?** The free trial has a credit limit and an end date, and when it ends, resources stop until you upgrade. For a project that runs past the trial, upgrade to pay-as-you-go (portal → *Subscriptions* → your subscription → *Upgrade*). The budget alert in step 4 is your safety net, not the trial limit. **The free trial allows no App Service plan of any size**, so the Downstream App can't deploy until you upgrade (ADR 0021). Upgrading keeps the remaining credit until it expires and removes the spending limit for good.
 4. Turn on MFA for your account if it's not already on (Microsoft Authenticator). The tenant's security defaults usually require it anyway.
 
 **Write down** (these aren't secrets, and Bicep parameters will need them):
@@ -76,7 +76,7 @@ T2 also adds a second budget on the resource group through Bicep.
 New subscriptions don't always have these turned on, and a deployment fails if one is missing. Registering is free.
 
 ```powershell
-"Microsoft.Web","Microsoft.Sql","Microsoft.ServiceBus","Microsoft.Storage","Microsoft.Insights","Microsoft.OperationalInsights","Microsoft.EventGrid","Microsoft.Consumption" | ForEach-Object { az provider register --namespace $_ }
+"Microsoft.Web","Microsoft.Sql","Microsoft.ServiceBus","Microsoft.Storage","Microsoft.Insights","Microsoft.OperationalInsights","Microsoft.EventGrid","Microsoft.Consumption","Microsoft.AlertsManagement" | ForEach-Object { az provider register --namespace $_ }
 ```
 It takes a few minutes. To check:
 ```powershell
@@ -102,6 +102,12 @@ The region has to offer **Flex Consumption**, **Azure SQL serverless** and the *
    ```powershell
    az functionapp list-flexconsumption-runtimes --location <region> --runtime python --output table
    ```
+
+4. Check that **your subscription** can create the App Service plan there. The portal's Quotas page isn't reliable for this: on 2026-12-14 it showed a B1 limit of 30 in East US 2, but a deployment there failed with a limit of 0. Validating the whole deployment runs the same quota check as a real one and creates nothing (set the environment variables from `docs/runbook.md` first):
+   ```powershell
+   az deployment group validate --resource-group rg-lifecyclehub-dev --parameters infra/params/dev.bicepparam --query properties.provisioningState
+   ```
+   If it fails with `SubscriptionIsOverQuotaForSku`, set `appServiceLocation` in `infra/params/dev.bicepparam` to another region and validate again. The app can run in a different region from everything else (ADR 0021).
 
 Write the region down, for `infra/params/dev.bicepparam`.
 
