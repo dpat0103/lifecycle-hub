@@ -1,0 +1,3 @@
+# Same pins as hub/requirements.txt, so the probe tests what the hub will run.
+azure-functions==1.26.0
+pyodbc==5.5.0
