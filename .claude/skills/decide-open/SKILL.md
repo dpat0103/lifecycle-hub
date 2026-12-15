@@ -1,5 +1,5 @@
 ---
-name: decide
+name: decide-open
 description: Present the options for an open design decision with honest tradeoffs, then record the owner's choice as an ADR and update AGENTS.md.
 argument-hint: [decision number from AGENTS.md Section 9]
 disable-model-invocation: true

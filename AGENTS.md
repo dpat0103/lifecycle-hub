@@ -224,35 +224,25 @@ The current phase plan lives in `docs/plans/`. Work only on the active phase unl
 
 The history should read like a professional team's: every change traceable to a reason, small enough to review, and explained for both technical and non-technical readers.
 
+The shared engineering standards at the end of this file are the rules for issues, labels, branches, commits, pull requests, credit, screenshots, releases and decisions. This section adds only what is specific to Lifecycle Hub, and says so where it differs.
+
 ### Issues
-* Every piece of work starts as a GitHub issue. Types are labels: `feature`, `bug`, `chore`, `docs`, `decision`, `test`.
 * Each phase is a GitHub milestone (Phase 1 to Phase 4). Phase plan tasks (T0, T1 and so on) map to issues.
-* **Feature issues** use a user story and acceptance criteria: "As [who], I need [what], so that [why]", then a checklist of testable conditions.
-* **Bug issues** record steps to reproduce, expected vs actual behavior, and after the fix, the root cause. Every bug fix adds a regression test. Bugs found by deliberately breaking the system are logged the same way.
-* **Decision issues** hold the discussion for an open decision and close with a link to the ADR.
+* Bugs found by deliberately breaking the system are logged the same way as any other bug.
+* Decision issues hold the discussion for an item in Section 9 and close with a link to the ADR.
+* **Labels (temporary difference):** this repository still uses its original type labels, `feature`, `bug`, `chore`, `docs`, `decision` and `test`, instead of the shared `type:` labels. Use them until the labels are migrated.
 
-### Branches
-* `main` is always working. No direct commits to `main`.
-* One short-lived branch per issue, named `<type>/<issue-number>-<short-description>`, for example `feat/12-hr-ingest` or `fix/31-duplicate-deactivation`.
-* Branch protection on `main`: pull request required, CI must pass.
+### Branch protection
+* GitHub Free cannot enforce branch protection on a private repository, so nothing on GitHub stops a push to `main`. The rule still applies: every change arrives through a pull request, and the owner's Claude Code settings block pushes straight to `main`.
 
-### Commits
-* Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`, with an optional scope, for example `feat(ingest): quarantine invalid HR rows`.
-* Subject line in the imperative mood, under about 72 characters. The body explains **why**, not what. The diff already shows what.
-* One logical change per commit. Formatting changes never mixed with behavior changes.
-* AI attribution trailers added by tools are kept. The project is openly AI-assisted.
+### Commits and credit
 * No commit messages that mention people, employers or anything outside the project.
+* This repository has no standing agreement for AI attribution, so commits, pull requests and issues carry none (standards section 7). `docs/ai-workflow.md` describes how assistants are used across the project as a whole.
 
 ### Pull requests
-* One PR per issue, small enough to review in one sitting. The PR links its issue with `Closes #<number>`.
-* Every PR description follows the template:
-  * **Summary in plain language:** two or three sentences anyone can understand.
-  * **What changed and why:** the technical detail.
-  * **How it was tested:** tests added, scenarios run.
-  * **Decisions:** links to any ADR created or affected.
-  * **Risks and follow-ups.**
+* This repository keeps its own pull request template. Fill in every section.
+* Changes to the HR simulator, operator console or app admin pages include before-and-after screenshots made with synthetic data (standards section 8).
 * The owner reviews every PR before merging, including AI-written ones, and leaves review comments where something needed explanation or change.
-* Merge with **squash merge**, using a Conventional Commit title, so `main` has one clear commit per change.
 
 ### Releases
 * Tag the end of each phase: `v0.1.0` local MVP, `v0.2.0` first Azure slice, `v0.3.0` complete system, `v1.0.0` demo ready.

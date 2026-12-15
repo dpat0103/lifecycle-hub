@@ -9,13 +9,14 @@ The project brief and all working rules live in AGENTS.md, shared with other cod
 * The active phase plan is `docs/plans/phase-2-azure.md` (Phase 1, `docs/plans/phase-1-local.md`, is complete). Read it at the start of every session.
 * Workflow commands in `.claude/skills/`:
   * `/start-session` at the start of every session
-  * `/plan-task <issue or task>` before any non-trivial change
-  * `/decide <decision number>` for open decisions in AGENTS.md Section 9
+  * `/plan-phase-task <issue or task>` before any non-trivial change
+  * `/decide-open <decision number>` for open decisions in AGENTS.md Section 9
   * `/explain <file or topic>` when the owner wants code explained
   * `/log-bug <description>` when a bug is found
-  * `/ship` to prepare a pull request
+  * `/prepare-pr` to prepare a pull request
   * `/end-session` at the end of every session
-* Before `/ship`, run the `reviewer` subagent on the current changes and fix or report what it finds.
+* These project skills are named so they do not clash with the owner's global `plan-task`, `decide` and `pr-ready` skills (which take precedence over same-named project skills) or with Claude Code's reserved `/ship`. Use the project versions in this repository.
+* Before `/prepare-pr`, run the `reviewer` subagent on the current changes and fix or report what it finds.
 * Never run Azure CLI commands that create, change or delete cloud resources. The owner runs all deployments.
 * Never read or print `.env` files or credentials.
 

@@ -16,5 +16,5 @@ A bug was found: $ARGUMENTS
    * Suspected area of the code
 3. Show the draft to the owner. Create it with `gh issue create` only after the owner approves.
 4. **Find the root cause** and explain it to the owner before proposing a fix.
-5. **Propose the fix** with `/plan-task` style reasoning if it is not trivial.
+5. **Propose the fix** with `/plan-phase-task` style reasoning if it is not trivial.
 6. After the fix, make sure there is a **regression test** that fails without the fix and passes with it, and add the root cause to the issue.
