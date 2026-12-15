@@ -22,3 +22,10 @@ param monthlyBudget = 30
 param budgetAlertEmails = [
   readEnvironmentVariable('LIFECYCLEHUB_BUDGET_EMAIL')
 ]
+
+// Once a day, ingest at 02:00 UTC and reconciliation half an hour later. Every
+// run wakes the serverless databases, which then stay awake for at least 15
+// minutes on the free offer's allowance. During demos, run them on demand with
+// the hub's ingest and reconcile endpoints (ADR 0020).
+param hrIngestSchedule = '0 0 2 * * *'
+param reconciliationSchedule = '0 30 2 * * *'

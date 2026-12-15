@@ -104,7 +104,9 @@ Phase 2 is being built in steps, so this section grows with each task. The owner
 
 ### Deploy the infrastructure
 
-`infra/main.bicep` describes every resource, and `infra/params/dev.bicepparam` holds the dev values. Three values that belong to your tenant and machine are read from environment variables, so they never enter the repository. Set them in the PowerShell window you deploy from:
+`infra/main.bicep` describes every resource, and `infra/params/dev.bicepparam` holds the dev values.
+
+Deploy as the `deployer@<tenant domain>` work account from `docs/azure-setup-checklist.md`, step 8, not your personal Microsoft account: the deployment creates the Downstream App's app registration, which personal accounts can't deploy (ADR 0016). Check with `az account show --query user.name`. Three values that belong to your tenant and machine are read from environment variables, so they never enter the repository. Set them in the PowerShell window you deploy from:
 
 ```powershell
 $env:LIFECYCLEHUB_SQL_ADMIN_GROUP_ID = az ad group show --group sqladmins-lifecyclehub-dev --query id --output tsv
@@ -122,6 +124,22 @@ az deployment group create --resource-group rg-lifecyclehub-dev --parameters inf
 
 Running the deployment again is safe: it changes only what differs from the templates.
 
+What-if doesn't preview the Microsoft Graph resources (the app registration, its service principal and the hub's two role grants); Azure doesn't support what-if for them. They are checked only when the deployment runs. If the deployment fails on `hubScimProvision` or `hubAuditRead`:
+
+* **Principal not found (first deployment):** the hub's new managed identity hasn't reached Microsoft Graph yet. Wait a minute and run the deployment again.
+* **Permissions error:** the deployer's Entra role isn't enough to grant app roles. Stop and record the error before choosing a broader role.
+
+The deployment's outputs hold the names, URLs and client ID that later steps need:
+
+```powershell
+az deployment group show --resource-group rg-lifecyclehub-dev --name lifecyclehub-dev --query properties.outputs
+```
+
+Neither the hub's nor the app's code is deployed yet, and neither can start in Azure until its Phase 2 task lands, so a stopped or restarting site is expected, not a deployment fault:
+
+* the hub until T5: its settings use managed identity, which the code doesn't read yet
+* the Downstream App until T6: it runs as Production, where the development token is refused and Entra token validation doesn't exist yet, so it stops at startup
+
 When your public IP address changes, set `LIFECYCLEHUB_OWNER_IP` again and rerun the deployment; it updates the `AllowOwner` SQL firewall rule in place. Deploying with the variable unset leaves an existing rule as it is, because deployments only add and change, never remove.
 
 The `budgetStartDate` parameter defaults to the first of the current month, because the budget API rejects a start date in an earlier month on a new budget.
@@ -134,14 +152,22 @@ If a deployment reports that a storage, SQL or Service Bus name is taken, set `g
 az group delete --name rg-lifecyclehub-dev
 ```
 
-This deletes everything, including the data in the three databases. A deployment recreates it all.
+This deletes everything in the resource group, including the data in the three databases. A deployment recreates it all.
+
+The app registration `lifecyclehub-app-dev` lives in the tenant, not the resource group, so it stays. That's harmless: it costs nothing, and the next deployment reuses it and grants its roles to the new hub identity. Grants to the deleted hub identity may stay listed, pointing at nothing. To remove the registration as well (not tried yet: confirm on first use that Graph accepts a delete by `uniqueName`, and that a later deployment isn't blocked by the deleted registration, which Entra keeps in its deleted items for 30 days):
+
+```powershell
+az rest --method delete --url "https://graph.microsoft.com/v1.0/applications(uniqueName='lifecyclehub-app-dev')"
+```
 
 ### What costs money while idle
 
 | Resource | Idle cost |
 | --- | --- |
+| App Service plan, Basic B1 | A fixed hourly charge while the plan exists, whether or not the app runs. The largest idle cost |
 | Service Bus Standard namespace | A fixed monthly base charge |
-| SQL databases `hr`, `hub`, `app` | Nothing within the free offer. Each database pauses after 15 minutes without activity, and pauses until next month if its monthly allowance runs out, instead of billing |
+| Function app, Flex Consumption | Nothing while idle (no always-ready instances); executions draw on a monthly free grant |
+| SQL databases `hr`, `hub`, `app` | Nothing within the free offer. Each database pauses after 15 minutes without activity, and pauses until next month if its monthly allowance runs out, instead of billing. The hub's timers run once a day for this reason (ADR 0020); during a demo, start ingest and reconciliation on demand |
 | Log Analytics and Application Insights | Pay per GB ingested; capped at 1 GB a day |
 | Storage account | Pennies |
 | Resource group budget | Free; sends alerts at 50%, 80% and 100% of actual cost and 100% of forecast |

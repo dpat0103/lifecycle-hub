@@ -164,6 +164,7 @@ Decisions made so far (details in `docs/adr/`):
 * Decision 15: the Downstream App validates Entra tokens with ASP.NET Core's JwtBearer handler, configured explicitly (ADR 0017).
 * Decision 16: Phase 2 uses public endpoints with key and password authentication turned off for SQL and Service Bus, and for Storage and deployments where the platform allows, so Entra identity is the gate; the hub's HTTP endpoints keep function keys until Phase 3 (ADR 0018).
 * Decision 17: the HR simulator runs locally against the Azure `hr` database with the owner's Entra sign-in (ADR 0019).
+* In Azure, the hub's ingest and reconciliation timers run once a day so the free serverless databases can pause, and demos start them on demand (ADR 0020).
 
 ## 11. Testing strategy
 
