@@ -51,6 +51,9 @@ param reconciliationSchedule string
 ])
 param appServiceSku string
 
+@description('Region for the Downstream App\'s plan and site only. Defaults to location; set when that region has no App Service quota (ADR 0021).')
+param appServiceLocation string = location
+
 var baseName = 'lifecyclehub-${environmentName}'
 var tags = {
   project: 'lifecycle-hub'
@@ -112,7 +115,7 @@ module appService 'modules/appservice.bicep' = {
   params: {
     planName: 'asp-${baseName}'
     siteName: 'app-${baseName}${globalNameSuffix}'
-    location: location
+    location: appServiceLocation
     tags: tags
     sqlServerFqdn: sql.outputs.serverFqdn
     logAnalyticsWorkspaceId: monitoring.outputs.workspaceId

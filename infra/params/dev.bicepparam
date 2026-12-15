@@ -33,3 +33,8 @@ param reconciliationSchedule = '0 30 2 * * *'
 // B1 keeps the Downstream App awake for dry runs and the demo. F1 is free but
 // sleeps after 20 idle minutes and has a 60 CPU-minute daily quota (ADR 0021).
 param appServiceSku = 'B1'
+
+// The subscription has no App Service quota in centralus and a quota request
+// was declined, so only the Downstream App runs in eastus2, which has B1 quota.
+// Its SQL database stays in centralus (ADR 0021).
+param appServiceLocation = 'eastus2'

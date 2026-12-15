@@ -164,7 +164,7 @@ These come later, from Bicep or scripts:
 
 ## 10. Rough running cost (check current prices)
 
-While the resource group exists, the fixed cost is mostly the **App Service Basic plan**, about $13 a month in Central US. The Service Bus Standard base unit is in the 12-month free services after upgrading to pay-as-you-go, which the App Service quota needs (ADR 0021). The SQL databases (free offer), the Flex Consumption function app (monthly free grant), storage and a little logging should cost close to nothing at demo volumes. Check the Azure pricing calculator for your region, and delete the resource group between work sessions if cost matters.
+While the resource group exists, the fixed cost is mostly the **App Service Basic plan**, about $12 a month in East US 2. The Service Bus Standard base unit is in the 12-month free services after upgrading to pay-as-you-go, which the App Service quota needs (ADR 0021). The SQL databases (free offer), the Flex Consumption function app (monthly free grant), storage and a little logging should cost close to nothing at demo volumes. Check the Azure pricing calculator for your region, and delete the resource group between work sessions if cost matters.
 
 ## Done when
 
