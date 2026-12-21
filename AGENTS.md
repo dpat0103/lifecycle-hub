@@ -166,6 +166,7 @@ Decisions made so far (details in `docs/adr/`):
 * Decision 17: the HR simulator runs locally against the Azure `hr` database with the owner's Entra sign-in (ADR 0019).
 * In Azure, the hub's ingest and reconciliation timers run once a day so the free serverless databases can pause, and demos start them on demand (ADR 0020).
 * The subscription is upgraded to pay-as-you-go because the free trial allows no App Service plans; dev keeps Basic (B1) in West US 2, the only resource outside Central US, because Central US has no App Service quota (ADR 0021).
+* Phase 2 is paused and the Azure dev environment is deleted; the project runs locally only, and the Bicep and Azure code stay for when it resumes (ADR 0022).
 
 ## 11. Testing strategy
 
@@ -209,6 +210,7 @@ Decisions made so far (details in `docs/adr/`):
 The current phase plan lives in `docs/plans/`. Work only on the active phase unless the owner says otherwise.
 
 * **Phase 1, local MVP (Dec 9 to 17):** repo, local stack, schemas, synthetic HR data, core logic, C# app with SCIM, hub wiring. Joiner, mover and leaver work end to end locally, plus duplicate handling, bad row quarantine and app-down retry. Plan: `docs/plans/phase-1-local.md`.
+* **Paused (2026-12-21):** the Azure environment was deleted and the project runs locally only. Phase 2 and later are on hold until the owner resumes them, and the dates below no longer apply (ADR 0022).
 * **Phase 2, first Azure slice (by Dec 20):** Bicep for the core resources, managed identity, Entra ID token validation in the C# app, and the joiner scenario working in Azure. Plan: `docs/plans/phase-2-azure.md`.
 * **Phase 3, complete system (Dec 21 to Jan 1):** reconciliation and findings, Microsoft Graph integration, audit reporting, Application Insights dashboards and alerts, CI/CD with OIDC. Each feature is built locally and deployed continuously.
 * **Phase 4, demo ready (Jan 2 to 5):** every demo scenario end to end in Azure, rebuild from Bicep, architecture diagram, ADRs complete, README, recorded backup demo.

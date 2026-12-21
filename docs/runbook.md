@@ -100,6 +100,8 @@ Integration tests use their own `*_test` databases, so they never touch the data
 
 ## Azure
 
+**Paused:** nothing is deployed and the project runs locally only (ADR 0022). This section is kept for when Phase 2 resumes.
+
 Phase 2 is being built in steps, so this section grows with each task. The owner runs every command here; AI assistants never create, change or delete Azure resources (`CLAUDE.md`). One-time setup of the subscription and tools is in `docs/azure-setup-checklist.md`.
 
 ### Deploy the infrastructure
