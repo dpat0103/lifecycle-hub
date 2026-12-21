@@ -6,7 +6,7 @@ The project brief and all working rules live in AGENTS.md, shared with other cod
 
 ## Claude Code specifics
 
-* Phase 2 (`docs/plans/phase-2-azure.md`) is paused and the Azure environment is deleted (ADR 0022). The project runs locally only, on the stack from `docs/plans/phase-1-local.md`. Read both at the start of every session; do not deploy or plan Azure work unless the owner resumes Phase 2.
+* Phase 2 (`docs/plans/phase-2-azure.md`) is paused and the Azure environment is deleted (ADR 0022). The project runs locally only, on the stack from `docs/plans/phase-1-local.md`. Read both at the start of every session; local work from later phases may continue, but do not deploy or plan Azure work unless the owner resumes Phase 2.
 * Workflow commands in `.claude/skills/`:
   * `/start-session` at the start of every session
   * `/plan-phase-task <issue or task>` before any non-trivial change

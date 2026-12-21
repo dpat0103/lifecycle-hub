@@ -210,7 +210,7 @@ Decisions made so far (details in `docs/adr/`):
 The current phase plan lives in `docs/plans/`. Work only on the active phase unless the owner says otherwise.
 
 * **Phase 1, local MVP (Dec 9 to 17):** repo, local stack, schemas, synthetic HR data, core logic, C# app with SCIM, hub wiring. Joiner, mover and leaver work end to end locally, plus duplicate handling, bad row quarantine and app-down retry. Plan: `docs/plans/phase-1-local.md`.
-* **Paused (2026-12-21):** the Azure environment was deleted and the project runs locally only. Phase 2 and later are on hold until the owner resumes them, and the dates below no longer apply (ADR 0022).
+* **Paused (2026-12-21):** the Azure environment was deleted and the project runs locally only. Phase 2 is on hold until the owner resumes it, and the dates below no longer apply. Work from later phases that can be built and tested locally may continue; Azure work waits (ADR 0022).
 * **Phase 2, first Azure slice (by Dec 20):** Bicep for the core resources, managed identity, Entra ID token validation in the C# app, and the joiner scenario working in Azure. Plan: `docs/plans/phase-2-azure.md`.
 * **Phase 3, complete system (Dec 21 to Jan 1):** reconciliation and findings, Microsoft Graph integration, audit reporting, Application Insights dashboards and alerts, CI/CD with OIDC. Each feature is built locally and deployed continuously.
 * **Phase 4, demo ready (Jan 2 to 5):** every demo scenario end to end in Azure, rebuild from Bicep, architecture diagram, ADRs complete, README, recorded backup demo.
