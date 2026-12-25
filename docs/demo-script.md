@@ -75,6 +75,14 @@ If you wait longer, the message is dead-lettered. It appears on the console's *D
 
 The answer comes from the app's own temporal tables, so it also covers changes made outside the hub.
 
+## 11. Report
+
+Not part of `run-scenarios.ps1`: it is done by hand in Power BI Desktop. Set it up first (`docs/runbook.md`, Report).
+
+1. **Overview**: failed operations jump in one month. Average days to close falls over the year, while a few findings have been open for more than 30 days.
+2. Right-click the tallest *Failed operations* column and choose **Drill through > Audit detail**. *What the hub did* lists the failures first, with the error, the time and the correlation ID.
+3. **Discrepancies**: one department has far more findings than the rest. Right-click its bar and drill through to see who they are.
+
 ## Following one change end to end
 
 Every event has a correlation ID. Click it in the console (the *Trace* column) to see each step recorded under it. Search `.local/hub.log` and `.local/app.log` for the same ID to see the log lines from both sides.

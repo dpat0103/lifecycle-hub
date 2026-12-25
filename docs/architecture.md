@@ -21,6 +21,7 @@ flowchart LR
     recon -- SCIM GET --> app
     recon -- reads --> dir
     recon --> hubdb
+    hubdb -- reporting views --> pbi[Power BI report]
 ```
 
 | Component | Code | Responsibility |
@@ -34,6 +35,9 @@ flowchart LR
 | Pure logic | `hub/core/` | Role mapping, change detection, validation, provisioning plans and comparison, with no I/O |
 | Downstream App | `app/` | A C# app with its own users and roles, provisioned through its SCIM 2.0 endpoint, with temporal history for the audit query |
 | Operator console | `hub/console/`, `hub/lifecycle/console_queries.py` | Read-only views of the hub plus the audited operator actions |
+| Reporting views | `db/hub/V004__reporting_views.sql` | Presents the hub's tables as facts and dimensions, readable by a login that can see nothing else |
+| Power BI report | `report/` | The data model, measures and three pages, stored as text files |
+| Simulated history | `tools/history/` | Generates a repeatable year of history for the report, in its own database |
 | HR simulator | `tools/hrsim/` | The simulated HR system: synthetic population, HR actions, nightly file, fake directory, and its web page |
 | Scenarios | `tools/scenarios/` | The demo scenarios as runnable end-to-end checks |
 
@@ -86,6 +90,14 @@ A finding is updated on each run while the difference remains, closed when it is
 ## Audit history
 
 The `person`, `role_mapping_rule` and app `users` and `user_roles` tables are system-versioned temporal tables (ADR 0004). "Who had role X in app Y at time Z" is answered by the app's own `FOR SYSTEM_TIME AS OF` query, so it covers changes made outside the hub too. The hub joins HR details to each holder.
+
+## Reporting
+
+The report reads only the views in the hub's `reporting` schema (ADR 0027). They form a star schema: *fact* views record what happened (findings, runs, operations, HR changes, roles held) and *dimension* views hold what to group by (date, app, person). One filter on a dimension reaches every fact.
+
+Views rename, join and classify. Totals and averages are measures in the report, so they respond to filters. `docs/metrics.md` defines each one.
+
+The report normally reads `hub_demo`, which holds simulated history and which the hub never touches (ADR 0025). The same views exist in the working `hub` database.
 
 ## Local and Azure
 

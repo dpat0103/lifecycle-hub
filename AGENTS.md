@@ -13,7 +13,7 @@ It has four parts:
 * **Lifecycle:** when a person joins, changes roles or leaves, every connected app is updated automatically. *Built, with one app today.*
 * **Reconciliation:** each system is compared with what should be true. Differences are recorded, and fixed where policy allows. *Built for connected apps, planned for vendor files.*
 * **Certification:** people review access and approve or revoke it, and removals are verified. *Planned.*
-* **Reporting:** a Power BI report shows the state of access, the trends and the evidence. *Next, not started.*
+* **Reporting:** a Power BI report shows the state of access, the trends and the evidence. *Built, on simulated history.*
 
 One-line pitch: *It gives people the right access, catches when that access drifts, and proves it is still right.*
 
@@ -48,7 +48,6 @@ The owner of this repo is the designer and decision maker. AI assistants acceler
 
 The diagram shows the original Azure design. Today the same components run locally on emulators (ADR 0022), and the directory is a fake one. Planned changes, by release (`docs/plans/roadmap.md`):
 
-* **`v0.2.0`:** a `reporting` schema of SQL views in the hub database, read by Power BI Desktop.
 * **`v0.3.0`:** a Python Downstream App that can act as several connected apps (ADR 0024), and a disconnected vendor app known only through file exports.
 * **`v0.4.0`:** certification campaigns in the hub.
 
@@ -87,7 +86,7 @@ The diagram shows the original Azure design. Today the same components run local
 * **Downstream App (C#, ASP.NET Core).** A small internal application with its own users and roles in Azure SQL. It exposes a SCIM 2.0 endpoint so the hub can provision it. Python replaces it in `v0.3.0` (ADR 0024); until then it gets fixes only.
 * **Reconciliation (Python, timer-triggered).** The safety net. Events can be missed, so a scheduled job compares every system against the desired state and records findings: orphan accounts, leavers with active access, role drift, missing accounts and directory mismatches.
 * **Hub database (Azure SQL).** People, role mapping rules, observed app accounts, lifecycle events, provisioning operations, reconciliation runs and findings. Key tables are system-versioned temporal tables so history is queryable.
-* **Reporting.** An endpoint or page that answers "who had role X in app Y on date Z" and lists open findings.
+* **Reporting.** An endpoint or page that answers "who had role X in app Y on date Z" and lists open findings. A Power BI report (`report/`) reads SQL views in the hub's `reporting` schema through a read-only login. `docs/metrics.md` defines every number in it.
 
 ## 5. Tech stack and language split
 
@@ -133,6 +132,7 @@ Naming convention: `<type>-lifecyclehub-<env>`, for example `sb-lifecyclehub-dev
 * `reconciliation_run`: run_id, started_at, finished_at, status, counts per finding type.
 * `reconciliation_finding`: finding_id, run_id, finding_type (orphan_account, leaver_active, role_drift, missing_account, directory_mismatch), person_id, app_id, details, resolution (open, auto_remediated, manually_resolved, accepted), resolved_at.
 * `hr_ingest_rejection`: rejection_id, batch_id, row_number, raw_row, reason, received_at.
+* `reporting` schema: read-only views over these tables, laid out as facts and dimensions for Power BI. Views rename, join and classify; totals and averages belong in DAX.
 
 ### app database (Downstream App, owned by the C# service)
 * `users`: id, external_id, user_name, display_name, email, active, created_at, updated_at. Temporal.
@@ -144,7 +144,6 @@ Desired state is computed: a person with active HR status should hold exactly th
 
 Outlines only. Each is designed in the release that needs it.
 
-* **`v0.2.0`:** `reporting` views over the hub tables.
 * **`v0.3.0`:** the person's manager in the hub (HR has it, but the `person` table does not store it), and an owner for each app and role.
 * **`v0.4.0`:** approved exceptions, campaigns, review items, decisions and evidence. Desired state then becomes: mapped roles, plus approved exceptions, minus revoked access.
 
@@ -165,11 +164,8 @@ Do not implement anything that depends on these until the owner decides. When de
 Items keep their original numbers so earlier references stay valid. Decided items are listed in Section 10.
 
 * **8. Entra ID write scope:** read only for reconciliation, or also disable accounts on leave. Until decided, directory sync and reconciliation only read the directory. Not needed before Entra ID work starts.
-* **18. Where simulated history lives (`v0.2.0`, T1):** in the working hub database, or in a separate, empty set of databases with the same schema. In the working database, the next reconciliation run would close simulated open findings it can't see in the real systems. `scripts/db-migrate.ps1 -Suffix _demo` can already create the separate set. Either way the local container keeps no data after a reset, so the history must be regenerated.
-* **19. How the Power BI report is stored (`v0.2.0`, T1):** a single `.pbix` file, which is binary and can contain imported data, or a Power BI project (`.pbip`), which is a folder of text files that can be reviewed in a pull request.
 * **20. How a revoke overrides a role mapping rule (`v0.4.0`):** reconciliation restores any role a rule grants, so a revoke needs a stored override, a rule change, or both.
 * **21. Web framework for the Python Downstream App (`v0.3.0`):** the standard library, as the HR simulator uses, or a framework such as FastAPI, which is a new dependency.
-* **22. Which SQL login Power BI uses (`v0.2.0`, T1):** the local `sa` login, which breaks the least privilege rule in Section 3, or a new read-only login limited to the `reporting` schema.
 * **23. How one Python app acts as several connected apps (`v0.3.0`):** a database per app, in line with ADR 0003, or one database with an app column.
 
 ## 10. Decision log
@@ -199,6 +195,9 @@ Decisions made so far (details in `docs/adr/`):
 * Phase 2 is paused and the Azure dev environment is deleted; the project runs locally only, and the Bicep and Azure code stay for when it resumes (ADR 0022).
 * The project focuses on access governance: reporting first, then vendor reconciliation, then certification (ADR 0023).
 * Python replaces the C# Downstream App in `v0.3.0`, behind the same SCIM contract (ADR 0024).
+* Decision 18: simulated history lives in a separate database, `hub_demo` (ADR 0025).
+* Decision 19: the Power BI report is stored as a text project, `.pbip` (ADR 0026).
+* Decision 22: Power BI uses a read-only login limited to the `reporting` schema (ADR 0027).
 
 ## 11. Testing strategy
 
@@ -221,10 +220,10 @@ Decisions made so far (details in `docs/adr/`):
 8. **Orphan:** an app account with no HR record is reported as a finding.
 9. **Audit query:** answer "who had role X in app Y on date Z" from temporal history.
 10. **Rebuild:** deploy the whole environment from Bicep into an empty resource group. *Paused with Azure.*
+11. **Report:** pick a month on the Overview page or a bar on Discrepancies and drill through to the people, changes and timestamps behind it. By hand in Power BI Desktop.
 
 Planned:
 
-11. **Report (`v0.2.0`):** pick a number on the Overview page and drill through to the people, changes and timestamps behind it.
 12. **Vendor file (`v0.3.0`):** a messy vendor export is ingested, bad rows are quarantined and each discrepancy becomes a finding with an owner.
 13. **Fixed by hand (`v0.3.0`):** access removed manually in the vendor app is confirmed by the next export.
 14. **Certification (`v0.4.0`):** a campaign runs from launch to closure, including a reassignment and an overdue review.
@@ -323,7 +322,8 @@ The shared engineering standards at the end of this file are the rules for issue
 /app.tests        xUnit tests for the app
 /db               SQL schema and migration scripts for hr, hub and app databases
 /scripts          PowerShell 7 developer scripts (start, stop and reset the local stack, demo scenarios)
-/tools            HR simulator, demo scenarios and local stack checks
+/report           Power BI report and its data model, as text files
+/tools            HR simulator, simulated history, demo scenarios and local stack checks
 /docs/adr         Architecture Decision Records
 /docs/plans       roadmap and release plans
 /docs             architecture diagram, runbook, demo script
