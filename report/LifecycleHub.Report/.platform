@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "LifecycleHub"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "73325cbe-7d6b-4f50-b2ba-8ec910302400"
+  }
+}

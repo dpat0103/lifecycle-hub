@@ -1,0 +1,49 @@
+relationship 346b1efe-7812-5438-8173-8b8eb349169c
+	fromColumn: Findings.detected_date
+	toColumn: Calendar.Date
+
+relationship 5ea33172-59be-5134-9238-52d4580c0cb4
+	isActive: false
+	fromColumn: Findings.resolved_date
+	toColumn: Calendar.Date
+
+relationship b05220a7-d175-5c97-ae64-7a51a1c4a5cb
+	fromColumn: Findings.app_key
+	toColumn: App.app_key
+
+relationship 04e402f2-b37f-51b5-abed-f320d40bd565
+	fromColumn: Findings.person_key
+	toColumn: Person.person_key
+
+relationship 5bc20895-cbb2-5556-a77a-9053adb176be
+	fromColumn: 'Reconciliation runs'.started_date
+	toColumn: Calendar.Date
+
+relationship 0ce162ab-1901-5fe4-a67f-28d190a66574
+	fromColumn: Operations.created_date
+	toColumn: Calendar.Date
+
+relationship ae102252-19c4-57b4-84f3-2a7736160609
+	fromColumn: Operations.app_key
+	toColumn: App.app_key
+
+relationship 2409cf3f-73dd-54a7-985a-4df04ddde1da
+	fromColumn: Operations.person_key
+	toColumn: Person.person_key
+
+relationship e017e610-3ee0-522a-859a-c8a190811c2d
+	fromColumn: 'HR changes'.detected_date
+	toColumn: Calendar.Date
+
+relationship c0daa306-ae83-58c5-8b22-c09380ec918c
+	fromColumn: 'HR changes'.person_key
+	toColumn: Person.person_key
+
+relationship 3dc965b8-ca75-5ff8-9f63-9cc059888996
+	fromColumn: Access.app_key
+	toColumn: App.app_key
+
+relationship 3969438a-c02d-569a-9232-5774478ac7eb
+	fromColumn: Access.person_key
+	toColumn: Person.person_key
+

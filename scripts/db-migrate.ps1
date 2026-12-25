@@ -10,16 +10,23 @@
     only applies new scripts. Applied scripts must never be edited; add a new one.
     Runs sqlcmd inside the SQL Server container, so the host needs no SQL client.
 
+    Also creates the read-only login the Power BI report uses and lets it read the
+    reporting views in the hub database (ADR 0027).
+
 .PARAMETER Suffix
     Appended to each database name, for example _test creates hr_test, hub_test
     and app_test for the integration tests.
+
+.PARAMETER Systems
+    Which databases to bring up to date. Defaults to all three.
 
 .EXAMPLE
     pwsh scripts/db-migrate.ps1
 #>
 [CmdletBinding()]
 param(
-    [string] $Suffix = ''
+    [string] $Suffix = '',
+    [ValidateSet('hr', 'hub', 'app')] [string[]] $Systems = @('hr', 'hub', 'app')
 )
 
 Set-StrictMode -Version Latest
@@ -30,7 +37,7 @@ Set-Location (Get-RepoRoot)
 
 if ($Suffix -notmatch '^[A-Za-z0-9_]*$') { throw 'Suffix may contain only letters, digits and underscores.' }
 
-foreach ($system in @('hr', 'hub', 'app')) {
+foreach ($system in $Systems) {
     $database = "$system$Suffix"
     Invoke-ContainerSql -Database 'master' -Query "IF DB_ID(N'$database') IS NULL CREATE DATABASE [$database];" | Out-Null
     Invoke-ContainerSql -Database $database -Query @'
@@ -52,5 +59,19 @@ IF OBJECT_ID(N'dbo.schema_version') IS NULL
         $escaped = $script.Name.Replace("'", "''")
         Invoke-ContainerSql -Database $database -Query "INSERT INTO dbo.schema_version (script_name) VALUES (N'$escaped');" | Out-Null
     }
+}
+if ($Systems -contains 'hub') {
+    # A login belongs to the server, not to a database, so it can't be part of a
+    # versioned script. The password is reset each time so .env stays the truth.
+    $password = $env:REPORTING_SQL_PASSWORD.Replace("'", "''")
+    Invoke-ContainerSql -Database "hub$Suffix" -Query @"
+IF SUSER_ID(N'lifecyclehub_report') IS NULL
+    CREATE LOGIN lifecyclehub_report WITH PASSWORD = N'$password';
+ELSE
+    ALTER LOGIN lifecyclehub_report WITH PASSWORD = N'$password';
+IF USER_ID(N'lifecyclehub_report') IS NULL
+    CREATE USER lifecyclehub_report FOR LOGIN lifecyclehub_report;
+ALTER ROLE reporting_reader ADD MEMBER lifecyclehub_report;
+"@ | Out-Null
 }
 Write-Host "Databases are up to date$(if ($Suffix) { " (suffix $Suffix)" })."

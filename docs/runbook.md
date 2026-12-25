@@ -10,6 +10,7 @@ How to run, reset and troubleshoot Lifecycle Hub on a developer machine, and how
 * **.NET 10 SDK** (pinned in `global.json`)
 * **Azure Functions Core Tools 4** (`func`)
 * **Microsoft ODBC Driver 18 for SQL Server**
+* **Power BI Desktop**, for the report only (Windows only)
 
 One-time setup, from the repository root:
 
@@ -67,6 +68,26 @@ pwsh scripts/run-scenarios.ps1 -Reset                # fresh stack and populatio
 
 Each scenario prints PASS or FAIL with what it saw. The script exits non-zero if any failed. `docs/demo-script.md` walks through them by hand in the web pages.
 
+## Report
+
+```powershell
+pwsh scripts/demo-history.ps1                      # a year of simulated history, ending yesterday
+pwsh scripts/demo-history.ps1 --end 2026-12-24     # the same rows every time
+start report/LifecycleHub.pbip
+```
+
+The history goes into its own database, `hub_demo`, and each run replaces it. The running system is not touched. `--seed`, `--days` and `--people` change the history. After `dev-reset`, run the command again.
+
+The first time, in Power BI Desktop:
+
+1. Press **Refresh now** in the yellow bar, or **Refresh** on the Home tab.
+2. In the sign-in window choose **Database** on the left, *not* Windows. The user name is `lifecyclehub_report`, and the password is `REPORTING_SQL_PASSWORD` in `.env`, or in `.env.example` if your `.env` is older than that setting.
+3. If it warns that the connection is not encrypted, press **OK**. The database is on your own machine.
+
+Power BI remembers the sign-in outside the repository. To report on the working system instead, use **Transform data > Edit parameters**, change `Database` to `hub`, and do not commit that change.
+
+`docs/metrics.md` defines every number and has SQL to check them. Power BI may rewrite files under `report/` when you save, so read the diff before committing.
+
 ## Tests
 
 | Tests | Command | Needs |
@@ -95,6 +116,8 @@ Integration tests use their own `*_test` databases, so they never touch the data
 **The hub fails with "No module named pyodbc".** The Functions host started the wrong Python. `start-hub.ps1` points it at `.venv`. Run the hub through that script, not plain `func start`.
 
 **`dotnet test` fails because a DLL is locked.** An older copy of the app is running from `bin`. `start-app.ps1` runs the app from `.local/app-run`, so stop that stray process and use the script.
+
+**Power BI says the login failed.** Run `pwsh scripts/dev-up.ps1`, which creates the login, then `pwsh scripts/demo-history.ps1`. If Power BI saved a wrong password, clear it under **File > Options and settings > Data source settings**.
 
 **A reconciliation finding should stay open.** Accept it with a note (`accepted`). Later runs keep it accepted while the difference remains. **Resolved** (`manually_resolved`) records that it was fixed outside the hub.
 

@@ -24,6 +24,8 @@ Set-Location (Get-RepoRoot)
 
 $env:TEST_HR_SQL_CONNECTION = Get-OdbcConnectionString -Database 'hr_test'
 $env:TEST_HUB_SQL_CONNECTION = Get-OdbcConnectionString -Database 'hub_test'
+$env:TEST_REPORTING_SQL_CONNECTION = 'Driver={ODBC Driver 18 for SQL Server};Server=localhost,1433;' +
+    "Database=hub_test;UID=lifecyclehub_report;PWD=$($env:REPORTING_SQL_PASSWORD);Encrypt=yes;TrustServerCertificate=yes"
 $env:TEST_APP_SQL_CONNECTION = "Server=localhost,1433;Database=app_test;User Id=sa;" +
     "Password=$($env:MSSQL_SA_PASSWORD);Encrypt=True;TrustServerCertificate=True"
 

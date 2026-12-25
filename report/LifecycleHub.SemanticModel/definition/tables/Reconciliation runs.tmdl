@@ -1,0 +1,68 @@
+/// Every reconciliation run.
+table 'Reconciliation runs'
+	lineageTag: 7e4e6ac5-cc4a-4ee2-9a1c-4f1e15715303
+
+	column 'Run ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: b5bca635-44ba-4906-9c1e-3d432d37dc35
+		summarizeBy: none
+		sourceColumn: run_id
+
+	column 'Run status'
+		dataType: string
+		lineageTag: a65e09a5-7454-440d-a8d3-f850b7ffddc0
+		summarizeBy: none
+		sourceColumn: run_status
+
+	column Trigger
+		dataType: string
+		lineageTag: 125d870b-060e-4a2a-b673-ff42384726e9
+		summarizeBy: none
+		sourceColumn: trigger_source
+
+	column 'Started at'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm
+		lineageTag: a0ef773d-e2eb-42f7-91e2-65a0d97471d0
+		summarizeBy: none
+		sourceColumn: started_at
+
+	column started_date
+		dataType: dateTime
+		isHidden
+		formatString: d MMM yyyy
+		lineageTag: eccf3c05-4d84-43d8-b8cf-1e9b7893d970
+		summarizeBy: none
+		sourceColumn: started_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Finished at'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm
+		lineageTag: e4503728-cac6-43d1-ba37-67d7c460dbd7
+		summarizeBy: none
+		sourceColumn: finished_at
+
+	column 'Run error'
+		dataType: string
+		lineageTag: 9078cfee-6aa6-4b9d-ab09-0a520a16917f
+		summarizeBy: none
+		sourceColumn: error
+
+	column 'Run correlation ID'
+		dataType: string
+		lineageTag: 6d28131f-d94f-4a1e-bb94-46c2bfa4293b
+		summarizeBy: none
+		sourceColumn: correlation_id
+
+	partition 'Reconciliation runs' = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema = "reporting", Item = "fact_reconciliation_run"]}[Data]
+				in
+				    View
+

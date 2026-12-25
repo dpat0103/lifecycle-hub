@@ -1,0 +1,63 @@
+/// Joiners, movers, leavers and rehires seen in HR.
+table 'HR changes'
+	lineageTag: 9806765e-127b-4a1c-8195-325e5ff0bd89
+
+	column 'Event ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: fa2f9d06-5de3-4498-8090-dd3c33001f76
+		summarizeBy: none
+		sourceColumn: event_id
+
+	column person_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e1ad0eeb-f649-46c5-9957-2a12bf6ba6e0
+		summarizeBy: none
+		sourceColumn: person_key
+
+	column 'HR change'
+		dataType: string
+		lineageTag: 4296d9cd-ed83-417a-92b4-26de29eb3c5f
+		summarizeBy: none
+		sourceColumn: event_type
+
+	column Source
+		dataType: string
+		lineageTag: 3b86dbf6-bfe6-45eb-b1fb-f8087a98d34e
+		summarizeBy: none
+		sourceColumn: source
+
+	column 'Seen at'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm
+		lineageTag: 2bca43e1-8be3-41d2-b3be-5ed9091ef782
+		summarizeBy: none
+		sourceColumn: detected_at
+
+	column detected_date
+		dataType: dateTime
+		isHidden
+		formatString: d MMM yyyy
+		lineageTag: d82ca03c-8831-42ac-8e41-77fad7676a00
+		summarizeBy: none
+		sourceColumn: detected_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Event correlation ID'
+		dataType: string
+		lineageTag: e2d3093b-a4e3-43cd-b062-9e1d155d528a
+		summarizeBy: none
+		sourceColumn: correlation_id
+
+	partition 'HR changes' = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema = "reporting", Item = "fact_lifecycle_event"]}[Data]
+				in
+				    View
+

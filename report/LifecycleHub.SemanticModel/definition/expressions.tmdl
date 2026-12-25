@@ -1,0 +1,12 @@
+/// The SQL Server that holds the hub databases.
+expression Server = "localhost" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 9393680b-c0e1-4f93-987c-2d5d12b82537
+
+	annotation PBI_ResultType = Text
+
+/// hub_demo holds simulated history. Use hub for the working database.
+expression Database = "hub_demo" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: aeb7a4e7-6c18-42cb-be34-fe3b592a61fd
+
+	annotation PBI_ResultType = Text
+

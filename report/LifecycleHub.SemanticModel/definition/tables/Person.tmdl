@@ -1,0 +1,51 @@
+/// People as they are now, plus 'Unknown' for accounts nobody owns.
+table Person
+	lineageTag: e48464cd-03d0-45a0-ae45-143324b05e59
+
+	column person_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 10201dbb-321f-42b0-8bd9-f3cbf63d6408
+		summarizeBy: none
+		sourceColumn: person_key
+
+	column 'Worker ID'
+		dataType: string
+		lineageTag: b067c1d6-6002-48f4-b5ef-bd4f8ee25e58
+		summarizeBy: none
+		sourceColumn: worker_id
+
+	column Person
+		dataType: string
+		lineageTag: 4d340b4d-d998-40af-a22b-798de6469aac
+		summarizeBy: none
+		sourceColumn: person_name
+
+	column Department
+		dataType: string
+		lineageTag: 5a7f7107-99e4-4814-b424-603919ad364f
+		summarizeBy: none
+		sourceColumn: department
+
+	column Job
+		dataType: string
+		lineageTag: b1cb62f4-a82a-47cb-9a05-63c60fcf24ef
+		summarizeBy: none
+		sourceColumn: job_code
+
+	column 'Employment status'
+		dataType: string
+		lineageTag: fe6fe7b8-8c0e-488a-9ac3-c13edbb0e0ac
+		summarizeBy: none
+		sourceColumn: employment_status
+
+	partition Person = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema = "reporting", Item = "dim_person"]}[Data]
+				in
+				    View
+

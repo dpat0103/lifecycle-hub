@@ -1,0 +1,22 @@
+/// The moment the data describes.
+table 'Report info'
+	isHidden
+	lineageTag: fb78f9ed-7302-4873-8995-7d998bbfe497
+
+	column as_of
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-MM-dd HH:mm
+		lineageTag: b9f26646-34d0-499f-a577-a136570b4385
+		summarizeBy: none
+		sourceColumn: as_of
+
+	partition 'Report info' = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema = "reporting", Item = "report_info"]}[Data]
+				in
+				    View
+
