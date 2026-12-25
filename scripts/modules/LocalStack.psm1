@@ -24,6 +24,8 @@ function Import-LocalEnvironment {
     .DESCRIPTION
         Creates .env from .env.example on first use. Values already set in the
         process environment win over .env, so CI or a developer can override one.
+        .env.example is read last, so a setting added after .env was created still
+        gets its local default.
     #>
     $root = Get-RepoRoot
     $envFile = Join-Path $root '.env'
@@ -31,7 +33,7 @@ function Import-LocalEnvironment {
         Copy-Item (Join-Path $root '.env.example') $envFile
         Write-Host 'Created .env from .env.example (local development values only).'
     }
-    foreach ($line in Get-Content $envFile) {
+    foreach ($line in @(Get-Content $envFile) + @(Get-Content (Join-Path $root '.env.example'))) {
         $trimmed = $line.Trim()
         if ($trimmed -eq '' -or $trimmed.StartsWith('#')) { continue }
         $separator = $trimmed.IndexOf('=')
@@ -58,6 +60,7 @@ function Set-DerivedSettings {
     # managed identity in Phase 2; this is a local-only shortcut.
     $env:HR_SQL_CONNECTION = Get-OdbcConnectionString -Database 'hr'
     $env:HUB_SQL_CONNECTION = Get-OdbcConnectionString -Database 'hub'
+    $env:HISTORY_SQL_CONNECTION = Get-OdbcConnectionString -Database 'hub_demo'
     $env:ConnectionStrings__App = "Server=localhost,1433;Database=app;User Id=sa;" +
         "Password=$($env:MSSQL_SA_PASSWORD);Encrypt=True;TrustServerCertificate=True"
     # The emulator ignores the key, but the connection string format requires one.
