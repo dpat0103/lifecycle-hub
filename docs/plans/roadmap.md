@@ -5,8 +5,8 @@ Lifecycle Hub answers three questions: who has access to what, should they still
 | Release | Theme | State |
 | --- | --- | --- |
 | `v0.1.0` | Local version: joiners, movers, leavers, reconciliation, audit query, web pages | Released |
-| `v0.2.0` | Reporting: SQL reporting views, simulated history, first Power BI report | **Active**, see `v0.2-reporting.md` |
-| `v0.3.0` | Vendor reconciliation: Python replaces the C# app, vendor file source, owners and managers | Planned |
+| `v0.2.0` | Reporting: SQL reporting views, simulated history, first Power BI report | Released, see `v0.2-reporting.md` |
+| `v0.3.0` | Vendor reconciliation: Python replaces the C# app, vendor file source, owners and managers | **Next**, not planned in detail yet |
 | `v0.4.0` | Access certification: review campaigns, decisions, verified removal, evidence | Planned |
 | `v1.0.0` | Showcase: polished report, recorded demo, case study | Planned |
 | Later | Entra ID, reminder automation, assisted review, Azure | Not scheduled |
