@@ -1,6 +1,6 @@
 # ADR 0022: Pause Phase 2 and run Lifecycle Hub locally only
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-21
 
 ## In plain language
@@ -25,7 +25,7 @@ Option 1. On 2026-12-21 the resource group `rg-lifecyclehub-dev` (with its budge
 
 ## Reasoning
 
-TODO(owner): your reasons in your own words. Draft: the outside deadline is gone, an idle environment still costs money, and the local stack already shows the whole system working; keeping the Azure code means the Phase 2 decisions are not thrown away.
+The date that Azure work was racing toward no longer applies, and an idle environment still costs money. The local version already shows the whole system working, so the project can keep growing without a cloud bill. The Azure code stays because the design work behind it is still useful if the project returns to the cloud.
 
 ## Consequences
 
