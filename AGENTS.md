@@ -287,7 +287,7 @@ The shared engineering standards at the end of this file are the rules for issue
 ### Pull requests
 * This repository uses the shared pull request template and issue forms from dpat0103/.github. Fill in every section.
 * Changes to the HR simulator, operator console or app admin pages include before-and-after screenshots made with synthetic data (standards section 8).
-* The owner reviews every PR before merging, including AI-written ones, and leaves review comments where something needed explanation or change.
+* Assistants may merge finished PRs for the owner under section 6 of the shared standards. The owner can ask to review any PR first, and leaves review comments where something needs explanation or change.
 
 ### Releases
 * Tag each release in `docs/plans/roadmap.md` when its "done when" list is true.
