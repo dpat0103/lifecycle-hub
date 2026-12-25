@@ -1,10 +1,10 @@
 # Lifecycle Hub
 
-When someone joins a company, changes roles or leaves, every system they use has to reflect it: the HR system, the company directory and each business application. When those systems drift apart, people are stuck without access they need, or keep access they should no longer have, and nobody can easily prove what happened.
+Companies struggle to answer three questions: who has access to what, should they still have it, and can we prove it? People change jobs or leave, each application keeps its own list of users, and those lists drift apart.
 
-Lifecycle Hub keeps an HR system of record, Microsoft Entra ID and downstream applications in agreement on who has access to what. It detects drift, fixes it according to policy, and keeps an audit history that answers "who had this access, when, and why."
+Lifecycle Hub compares business applications and the company directory with the HR system to see who has access to what. It finds access that is wrong, fixes what policy allows, and keeps a history that answers "who had this access, when, and why." Every person in it is synthetic.
 
-> **Status:** Phase 1, a complete local version, works end to end on a developer machine, with reconciliation, the audit query and web pages for HR, operators and the app. Azure deployment (Phase 2) is paused and nothing runs in Azure: the project runs locally only for now (ADR 0022). See `docs/plans/`.
+> **Status:** the local version works end to end: automatic joiner, mover and leaver changes, reconciliation, an audit query, and web pages for HR, operators and the app. A Power BI report is next. Vendor file reconciliation and access reviews are planned. Nothing runs in the cloud, and the directory is simulated. See `docs/plans/roadmap.md`.
 
 ## How it works
 
@@ -16,7 +16,7 @@ Lifecycle Hub keeps an HR system of record, Microsoft Entra ID and downstream ap
 
 ## Built with
 
-Python (Azure Functions) for the hub, C# and ASP.NET Core for the downstream application, Azure SQL Database, Azure Service Bus, Microsoft Entra ID and Microsoft Graph, Bicep for infrastructure, GitHub Actions for CI/CD, and Application Insights for monitoring. Each choice and its reasoning is recorded in `docs/adr/`.
+Python (Azure Functions) for the hub, SQL Server, the Azure Service Bus and Storage emulators, SCIM 2.0, and GitHub Actions for checks. The sample business application is C# and ASP.NET Core, and will be replaced with Python (ADR 0024). Bicep templates for an Azure deployment are included but paused (ADR 0022). Each choice and its reasoning is recorded in `docs/adr/`.
 
 ## Running it locally
 
@@ -53,7 +53,7 @@ pwsh scripts/test-integration.ps1                  # both against SQL Server (ne
 * `docs/architecture.md`: components, data flow and failure handling
 * `docs/runbook.md`: running, resetting and troubleshooting
 * `docs/demo-script.md`: the demo scenarios step by step
-* `docs/plans/`: the phase plans
+* `docs/plans/roadmap.md`: what is released, active and planned
 * `docs/adr/`: architecture decision records
 * `docs/glossary.md`: terms explained in plain language
 * `docs/ai-workflow.md`: how AI coding assistants are used in this project
