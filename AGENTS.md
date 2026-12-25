@@ -1,16 +1,23 @@
 # Lifecycle Hub: Project Brief for AI Coding Assistants
 
-Working name: **Lifecycle Hub**. An employee lifecycle integration system on Microsoft Azure.
+Working name: **Lifecycle Hub**. An access governance project built on Python, SQL Server and Power BI.
 
 This file is the source of truth for Claude, Codex or any AI assistant working in this repo. Read it fully before making changes.
 
 ## 1. What this project is
 
-When a person joins, changes roles or leaves, every system they use must reflect it quickly, correctly and with proof. Lifecycle Hub keeps an HR system of record, a directory (Microsoft Entra ID) and downstream applications in agreement on who has access to what. It detects drift, fixes it according to policy, and keeps an audit history that can answer "who had this access, when, and why."
+Companies struggle to answer three questions: who has access to what, should they still have it, and can we prove it? Lifecycle Hub collects access data from every system, flags what is wrong, gets it fixed or reviewed, and reports the results.
 
-One-line pitch: *It keeps HR, the directory and every app in agreement on who has access to what, fixes drift automatically, and can prove the history behind every change.*
+It has four parts:
 
-Framing: this is an **integration system with an audit trail**, not a security product. Do not describe it as enforcing compliance or replacing a security program.
+* **Lifecycle:** when a person joins, changes roles or leaves, every connected app is updated automatically. *Built, with one app today.*
+* **Reconciliation:** each system is compared with what should be true. Differences are recorded, and fixed where policy allows. *Built for connected apps, planned for vendor files.*
+* **Certification:** people review access and approve or revoke it, and removals are verified. *Planned.*
+* **Reporting:** a Power BI report shows the state of access, the trends and the evidence. *Next, not started.*
+
+One-line pitch: *It gives people the right access, catches when that access drifts, and proves it is still right.*
+
+Framing: this is an **access governance project with an audit trail**, using synthetic data. Do not describe it as enforcing or certifying regulatory compliance, or as replacing a security program. When describing it, always separate what is built from what is planned.
 
 ## 2. How we work together (read this first)
 
@@ -21,7 +28,7 @@ The owner of this repo is the designer and decision maker. AI assistants acceler
 1. **Propose before building.** For anything beyond a small, local change, first describe the approach, the alternatives considered and the tradeoffs. Wait for approval before writing the code.
 2. **Never make an open decision silently.** Section 9 lists decisions the owner has not made yet. If a task depends on one, stop and ask. Do not pick a default and move on.
 3. **Explain the code.** After writing anything non-trivial, summarize what it does, why it is shaped that way and what could go wrong. Be ready to answer "why" questions with real tradeoffs, not restatements.
-4. **Teach the C#.** The owner is strong in Python and learning C# and .NET. When writing C#, briefly explain idioms that differ from Python (dependency injection, async/await patterns, nullable reference types, EF Core or Dapper behavior, middleware). Prefer clear, conventional C# over clever C#.
+4. **Teach the reporting side.** The owner is strong in Python and learning Power BI. The owner builds the data model, DAX measures and pages. Explain the concept, suggest the next step and review the result instead of handing over a finished report. Check that every number agrees with SQL.
 5. **Keep changes small.** Aim for focused changes that can be reviewed in one sitting. If a change will be large, propose how to split it first.
 6. **No new dependencies without asking.** Name the package, why it is needed and the alternative.
 7. **Tests come with the code.** Every behavior change includes tests (Section 11). Do not mark work done while tests fail.
@@ -32,12 +39,18 @@ The owner of this repo is the designer and decision maker. AI assistants acceler
 ## 3. Hard rules
 
 * **Synthetic data only.** All people, names and emails are generated. No real personal data anywhere, including test fixtures and screenshots.
-* **No code, names or designs from any previous employer.** Build from public standards (SCIM 2.0, Microsoft Graph) and first principles.
+* **Nothing from any current or previous employer.** No code, data, names, file layouts, processes or designs. Build from public standards (SCIM 2.0, Microsoft Graph) and first principles.
 * **No secrets in code, config files or commits.** Use managed identity wherever possible and Key Vault for anything else.
 * **All Azure infrastructure is defined in Bicep.** Nothing is created by hand in the portal except one-time bootstrap steps, which must be documented.
 * **Least privilege.** Every identity gets only the permissions its job needs, and each grant is documented.
 
 ## 4. Architecture overview
+
+The diagram shows the original Azure design. Today the same components run locally on emulators (ADR 0022), and the directory is a fake one. Planned changes, by release (`docs/plans/roadmap.md`):
+
+* **`v0.2.0`:** a `reporting` schema of SQL views in the hub database, read by Power BI Desktop.
+* **`v0.3.0`:** a Python Downstream App that can act as several connected apps (ADR 0024), and a disconnected vendor app known only through file exports.
+* **`v0.4.0`:** certification campaigns in the hub.
 
 ```
  HR system of record (Azure SQL, hr database)
@@ -71,7 +84,7 @@ The owner of this repo is the designer and decision maker. AI assistants acceler
 * **Service Bus topic `lifecycle-events`.** Decouples detection from action. Each consumer has its own subscription, retries and dead-letter queue.
 * **App provisioner (Python).** Turns lifecycle events into SCIM calls against each downstream app, using role mapping rules to decide which roles a person should hold.
 * **Directory sync (Python).** Reads and, if approved (Section 9), updates Entra ID through Microsoft Graph.
-* **Downstream App (C#, ASP.NET Core).** A small internal application with its own users and roles in Azure SQL. It exposes a SCIM 2.0 endpoint so the hub can provision it. This is the main C# component.
+* **Downstream App (C#, ASP.NET Core).** A small internal application with its own users and roles in Azure SQL. It exposes a SCIM 2.0 endpoint so the hub can provision it. Python replaces it in `v0.3.0` (ADR 0024); until then it gets fixes only.
 * **Reconciliation (Python, timer-triggered).** The safety net. Events can be missed, so a scheduled job compares every system against the desired state and records findings: orphan accounts, leavers with active access, role drift, missing accounts and directory mismatches.
 * **Hub database (Azure SQL).** People, role mapping rules, observed app accounts, lifecycle events, provisioning operations, reconciliation runs and findings. Key tables are system-versioned temporal tables so history is queryable.
 * **Reporting.** An endpoint or page that answers "who had role X in app Y on date Z" and lists open findings.
@@ -79,13 +92,16 @@ The owner of this repo is the designer and decision maker. AI assistants acceler
 ## 5. Tech stack and language split
 
 * **Python 3.12** for the hub: Azure Functions, ingestion, provisioning, reconciliation, Graph access, reports. Libraries to prefer: `azure-functions`, `azure-servicebus`, `azure-identity`, `pyodbc` or SQLAlchemy with the SQL Server dialect, `httpx`, `pydantic`. Confirm with the owner before adding others.
-* **C# on the current .NET LTS release** for the Downstream App: ASP.NET Core minimal APIs or controllers (owner decides), EF Core or Dapper for data access (owner decides), xUnit for tests.
+* **C# on .NET 10** for the current Downstream App only, until Python replaces it in `v0.3.0` (ADR 0024). Do not add new C# features.
+* **Power BI Desktop** for the report, reading SQL views. Reshaping belongs in the views, and totals and averages belong in DAX.
 * **Azure SQL Database** for all relational data. Use SQL Server features where they add value: system-versioned temporal tables, proper constraints, indexed foreign keys.
 * **Azure Service Bus (Standard tier)** for messaging. Standard tier is required for topics.
 * **Bicep** for infrastructure. **GitHub Actions** with OIDC federated credentials for CI/CD, no stored cloud secrets.
 * **Application Insights** with OpenTelemetry for traces, logs and metrics.
 
-## 6. Azure resources (initial plan, owner to confirm)
+## 6. Azure resources (paused)
+
+Nothing is deployed (ADR 0022). This section applies only if the owner resumes Azure.
 
 * One resource group per environment (start with `dev`).
 * Azure SQL logical server with three databases: `hr`, `hub`, `app`. Separate databases on purpose, so each system owns its data like real systems do. Check the Azure SQL free offer and serverless tier to control cost.
@@ -124,6 +140,14 @@ Naming convention: `<type>-lifecyclehub-<env>`, for example `sb-lifecyclehub-dev
 
 Desired state is computed: a person with active HR status should hold exactly the app roles that their department and job code map to. Everything else is drift.
 
+### Planned additions
+
+Outlines only. Each is designed in the release that needs it.
+
+* **`v0.2.0`:** `reporting` views over the hub tables.
+* **`v0.3.0`:** the person's manager in the hub (HR has it, but the `person` table does not store it), and an owner for each app and role.
+* **`v0.4.0`:** approved exceptions, campaigns, review items, decisions and evidence. Desired state then becomes: mapped roles, plus approved exceptions, minus revoked access.
+
 ## 8. Core behaviors and invariants
 
 * **HR is the source of truth** for employment status, department and job. The hub never overrides HR.
@@ -140,13 +164,19 @@ Do not implement anything that depends on these until the owner decides. When de
 
 Items keep their original numbers so earlier references stay valid. Decided items are listed in Section 10.
 
-* **8. Entra ID write scope:** read only for reconciliation, or also disable accounts on leave. Until decided, directory sync and reconciliation only read the directory.
+* **8. Entra ID write scope:** read only for reconciliation, or also disable accounts on leave. Until decided, directory sync and reconciliation only read the directory. Not needed before Entra ID work starts.
+* **18. Where simulated history lives (`v0.2.0`, T1):** in the working hub database, or in a separate, empty set of databases with the same schema. In the working database, the next reconciliation run would close simulated open findings it can't see in the real systems. `scripts/db-migrate.ps1 -Suffix _demo` can already create the separate set. Either way the local container keeps no data after a reset, so the history must be regenerated.
+* **19. How the Power BI report is stored (`v0.2.0`, T1):** a single `.pbix` file, which is binary and can contain imported data, or a Power BI project (`.pbip`), which is a folder of text files that can be reviewed in a pull request.
+* **20. How a revoke overrides a role mapping rule (`v0.4.0`):** reconciliation restores any role a rule grants, so a revoke needs a stored override, a rule change, or both.
+* **21. Web framework for the Python Downstream App (`v0.3.0`):** the standard library, as the HR simulator uses, or a framework such as FastAPI, which is a new dependency.
+* **22. Which SQL login Power BI uses (`v0.2.0`, T1):** the local `sa` login, which breaks the least privilege rule in Section 3, or a new read-only login limited to the `reporting` schema.
+* **23. How one Python app acts as several connected apps (`v0.3.0`):** a database per app, in line with ADR 0003, or one database with an app column.
 
 ## 10. Decision log
 
 Decisions made so far (details in `docs/adr/`):
 
-* Hub logic in Python, Downstream App in C#. They communicate only through SCIM 2.0 over HTTPS, so either side can be replaced.
+* Hub logic in Python, Downstream App in C# (Python from `v0.3.0`, ADR 0024). They communicate only through SCIM 2.0 over HTTPS, so either side can be replaced.
 * The hub calls the app's SCIM endpoint directly instead of relying on Entra ID's built-in provisioning service (that service needs Entra ID P1 licensing and would hide the integration logic this project is meant to show).
 * Separate databases for HR, hub and app.
 * Temporal tables for audit history.
@@ -167,6 +197,8 @@ Decisions made so far (details in `docs/adr/`):
 * In Azure, the hub's ingest and reconciliation timers run once a day so the free serverless databases can pause, and demos start them on demand (ADR 0020).
 * The subscription is upgraded to pay-as-you-go because the free trial allows no App Service plans; dev keeps Basic (B1) in West US 2, the only resource outside Central US, because Central US has no App Service quota (ADR 0021).
 * Phase 2 is paused and the Azure dev environment is deleted; the project runs locally only, and the Bicep and Azure code stay for when it resumes (ADR 0022).
+* The project focuses on access governance: reporting first, then vendor reconciliation, then certification (ADR 0023).
+* Python replaces the C# Downstream App in `v0.3.0`, behind the same SCIM contract (ADR 0024).
 
 ## 11. Testing strategy
 
@@ -188,32 +220,40 @@ Decisions made so far (details in `docs/adr/`):
 7. **Drift:** a role granted directly in the app database is caught by reconciliation and handled per policy.
 8. **Orphan:** an app account with no HR record is reported as a finding.
 9. **Audit query:** answer "who had role X in app Y on date Z" from temporal history.
-10. **Rebuild:** deploy the whole environment from Bicep into an empty resource group.
+10. **Rebuild:** deploy the whole environment from Bicep into an empty resource group. *Paused with Azure.*
+
+Planned:
+
+11. **Report (`v0.2.0`):** pick a number on the Overview page and drill through to the people, changes and timestamps behind it.
+12. **Vendor file (`v0.3.0`):** a messy vendor export is ingested, bad rows are quarantined and each discrepancy becomes a finding with an owner.
+13. **Fixed by hand (`v0.3.0`):** access removed manually in the vendor app is confirmed by the next export.
+14. **Certification (`v0.4.0`):** a campaign runs from launch to closure, including a reassignment and an overdue review.
+15. **Revoke that lasts (`v0.4.0`):** a revoked role is removed, verified and not restored by reconciliation.
 
 ## 13. Scope
 
-**In scope:** one HR source (database plus file), Entra ID, one downstream C# app, the hub, reconciliation, audit reporting, health view, Bicep, CI/CD.
+**In scope:** one HR source (database plus file), connected apps over SCIM, a disconnected vendor app through files, the hub, reconciliation, access certification, approved exceptions as an input to certification, Power BI reporting, CI.
 
-**Stretch, only if ahead of schedule:** a second downstream app (for example a Salesforce Developer Edition org), a simple web UI for findings, moving the reporting API into C#.
+**Later, not scheduled:** Entra ID through Microsoft Graph, reminder automation, assisted review, Azure deployment.
 
-**Out of scope:** access request and approval workflows, privileged access management, single sign-on configuration for apps, segregation of duties analysis, any claim of regulatory compliance.
+**Out of scope:** a self-service access request portal, privileged access management, single sign-on configuration for apps, segregation of duties analysis, any claim of regulatory compliance.
 
-## 14. Development approach and phases
+## 14. Development approach and releases
 
-**Local first for the logic, Azure early for a thin slice.** One codebase runs both locally and in Azure. Switching between them is a configuration change (connection settings, `DefaultAzureCredential`), never a code change.
+**Local first.** The project runs locally. The design still allows one codebase to run both locally and in Azure. Switching between them is a configuration change (connection settings, `DefaultAzureCredential`), never a code change.
 
 * Locally, use the same engines as the cloud wherever possible: SQL Server in a container, Azurite for Storage, the Azure Service Bus emulator, Azure Functions Core Tools.
 * Microsoft Entra ID and Microsoft Graph cannot run locally. The directory sits behind an interface, with a fake directory backed by synthetic data locally and real Microsoft Graph in Azure.
 * Emulators differ from the cloud services. Anything that depends on emulator behavior must be confirmed in Azure.
 * **Development happens on native Windows. Azure runs Linux.** Code must be cross-platform: no hard-coded path separators or drive letters, no reliance on case-insensitive file names. Developer scripts are PowerShell 7 (`pwsh`), which runs on Windows, Linux and in GitHub Actions. Line endings are normalized to LF by `.gitattributes`.
 
-The current phase plan lives in `docs/plans/`. Work only on the active phase unless the owner says otherwise.
+`docs/plans/roadmap.md` lists the releases. Work only on the active one unless the owner says otherwise. Where a skill or agent says "phase plan", read the active release plan, and where one says "phase milestone", use the release milestone.
 
-* **Phase 1, local MVP (Dec 9 to 17):** repo, local stack, schemas, synthetic HR data, core logic, C# app with SCIM, hub wiring. Joiner, mover and leaver work end to end locally, plus duplicate handling, bad row quarantine and app-down retry. Plan: `docs/plans/phase-1-local.md`.
-* **Paused (2026-12-21):** the Azure environment was deleted and the project runs locally only. Phase 2 is on hold until the owner resumes it, and the dates below no longer apply. Work from later phases that can be built and tested locally may continue; Azure work waits (ADR 0022).
-* **Phase 2, first Azure slice (by Dec 20):** Bicep for the core resources, managed identity, Entra ID token validation in the C# app, and the joiner scenario working in Azure. Plan: `docs/plans/phase-2-azure.md`.
-* **Phase 3, complete system (Dec 21 to Jan 1):** reconciliation and findings, Microsoft Graph integration, audit reporting, Application Insights dashboards and alerts, CI/CD with OIDC. Each feature is built locally and deployed continuously.
-* **Phase 4, demo ready (Jan 2 to 5):** every demo scenario end to end in Azure, rebuild from Bicep, architecture diagram, ADRs complete, README, recorded backup demo.
+* **Active:** `v0.2.0` Reporting. Plan: `docs/plans/v0.2-reporting.md`.
+* **Next:** `v0.3.0` Vendor reconciliation, `v0.4.0` Access certification, `v1.0.0` Showcase.
+* **History:** the project began with four dated phases. Phase 1 shipped as `v0.1.0` (`docs/plans/phase-1-local.md`). Phase 2, Azure, is paused (`docs/plans/phase-2-azure.md`, ADR 0022). The roadmap replaces the phases (ADR 0023).
+
+There are no fixed dates. A release ships when its "done when" list is true.
 
 ## 15. Definition of done for any feature
 
@@ -231,11 +271,11 @@ The history should read like a professional team's: every change traceable to a 
 The shared engineering standards at the end of this file are the rules for issues, labels, branches, commits, pull requests, credit, screenshots, releases and decisions. This section adds only what is specific to Lifecycle Hub, and says so where it differs.
 
 ### Issues
-* Each phase is a GitHub milestone (Phase 1 to Phase 4). Phase plan tasks (T0, T1 and so on) map to issues.
+* Each release is a GitHub milestone. Release plan tasks (T1, T2 and so on) map to issues. The Phase 1 to Phase 4 milestones belong to the original plan.
 * Bugs found by deliberately breaking the system are logged the same way as any other bug.
 * Decision issues hold the discussion for an item in Section 9 and close with a link to the ADR.
 * **Labels:** new issues use the shared `type:` and `priority:` labels. Issues opened before #43 still carry the original labels (`feature`, `bug`, `chore`, `docs`, `decision`, `test`) Relabeling them is not planned yet.
-* **Project details in issues:** feature issues name the phase and task id (for example Phase 2, T3) and any Section 9 decisions they depend on. Decision issues name their Section 9 item. Bug issues say how the bug was found (normal use, a test, or deliberately breaking the system).
+* **Project details in issues:** feature issues name the release and task id (for example `v0.2.0`, T3) and any Section 9 decisions they depend on. Decision issues name their Section 9 item. Bug issues say how the bug was found (normal use, a test, or deliberately breaking the system).
 
 ### Branch protection
 * GitHub Free cannot enforce branch protection on a private repository, so nothing on GitHub stops a push to `main`. The rule still applies: every change arrives through a pull request, and the owner's Claude Code settings block pushes straight to `main`.
@@ -250,7 +290,7 @@ The shared engineering standards at the end of this file are the rules for issue
 * The owner reviews every PR before merging, including AI-written ones, and leaves review comments where something needed explanation or change.
 
 ### Releases
-* Tag the end of each phase: `v0.1.0` local MVP, `v0.2.0` first Azure slice, `v0.3.0` complete system, `v1.0.0` demo ready.
+* Tag each release in `docs/plans/roadmap.md` when its "done when" list is true.
 * Each tag gets GitHub release notes in plain language: what works now, what changed, known limitations.
 
 ### Documentation for every audience
@@ -279,12 +319,13 @@ The shared engineering standards at the end of this file are the rules for issue
 /infra            Bicep modules and environment parameters
 /hub              Python Azure Functions app (ingest, provisioner, directory sync, audit, reconciliation)
 /hub/core         pure logic with no I/O (mapping, diffing, reconciliation)
-/app              C# ASP.NET Core Downstream App with SCIM endpoint
+/app              C# ASP.NET Core Downstream App with SCIM endpoint (Python from v0.3.0)
 /app.tests        xUnit tests for the app
 /db               SQL schema and migration scripts for hr, hub and app databases
 /scripts          PowerShell 7 developer scripts (start, stop and reset the local stack, demo scenarios)
-/tools            synthetic HR data generator
+/tools            HR simulator, demo scenarios and local stack checks
 /docs/adr         Architecture Decision Records
+/docs/plans       roadmap and release plans
 /docs             architecture diagram, runbook, demo script
 /.github          CI/CD workflows
 ```

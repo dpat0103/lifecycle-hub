@@ -35,3 +35,13 @@ Terms used in this project, explained in plain language.
 **Infrastructure as code (Bicep):** describing cloud resources in files, so the whole environment can be created, reviewed and rebuilt from code.
 
 **ADR (Architecture Decision Record):** a short document that records a design decision, the options considered and why one was chosen.
+
+**Access governance:** knowing who has access to what, checking that it is still right, and being able to prove it.
+
+**Access certification (also called recertification or access review):** asking a responsible person to confirm or remove someone's access, usually on a schedule.
+
+**Connected and disconnected apps:** a connected app has an API, so access can be read and changed automatically. A disconnected app does not, so access is read from an exported file and changed by hand.
+
+**Star schema:** a way of arranging data for reports, with central tables of what happened (facts) linked to tables of what to group by (dimensions), such as date, app or department.
+
+**DAX:** the formula language Power BI uses to calculate numbers such as totals, averages and trends.

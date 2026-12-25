@@ -37,7 +37,7 @@ flowchart LR
 
 Three separate databases (`hr`, `hub`, `app`) live in the one SQL Server container. Each system owns its own (ADR 0003), and the hub never reads the app's database: it only talks to the app through SCIM, the same way it would talk to a real SaaS product.
 
-**Language split:** the hub is Python because it is mostly glue and logic; the app is C# because it represents "someone else's system" and is where you're learning .NET. They share nothing but the SCIM HTTP contract (ADR 0001), so either side could be replaced.
+**Language split:** the hub is Python because it is mostly glue and logic; the app is C# because it represents "someone else's system". Python replaces it in `v0.3.0` (ADR 0024). They share nothing but the SCIM HTTP contract (ADR 0001), so either side could be replaced.
 
 ## 3. Starting and stopping
 
