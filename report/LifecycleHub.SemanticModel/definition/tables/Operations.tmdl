@@ -1,0 +1,113 @@
+/// Every change the hub made or tried to make in an app.
+table Operations
+	lineageTag: 63c06cdb-90b2-4eee-8e28-279b9aba1ef3
+
+	column 'Operation ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: 8d8af240-117e-4fcd-8428-6106e3b1809a
+		summarizeBy: none
+		sourceColumn: operation_id
+
+	column event_id
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: df3f76a4-4f54-4309-861b-71893245a6ad
+		summarizeBy: none
+		sourceColumn: event_id
+
+	column app_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2e0d450d-c720-40b6-9866-bb03545daac3
+		summarizeBy: none
+		sourceColumn: app_key
+
+	column person_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: d19ca03b-f393-4134-adb0-f571018278c0
+		summarizeBy: none
+		sourceColumn: person_key
+
+	column Origin
+		dataType: string
+		lineageTag: da5ce252-a5f4-4768-a201-5530c8174565
+		summarizeBy: none
+		sourceColumn: origin
+
+	column Action
+		dataType: string
+		lineageTag: 00926554-c874-4124-856a-7e8f81ee07db
+		summarizeBy: none
+		sourceColumn: action
+
+	column 'Operation status'
+		dataType: string
+		lineageTag: ff372599-0e49-44ba-a7ee-e2b7d22bee4b
+		summarizeBy: none
+		sourceColumn: operation_status
+
+	column is_failed
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 77538c33-1dc0-4bee-93e2-56fb2373d940
+		summarizeBy: none
+		sourceColumn: is_failed
+
+	column Attempts
+		dataType: int64
+		formatString: 0
+		lineageTag: a037682a-2e16-45a3-bd4e-dbe686fb666f
+		summarizeBy: none
+		sourceColumn: attempt_count
+
+	column Error
+		dataType: string
+		lineageTag: e35e3801-1caa-4254-a04a-865975427366
+		summarizeBy: none
+		sourceColumn: last_error
+
+	column 'Created at'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm
+		lineageTag: e45f25ad-4766-419d-bf81-f586d449122f
+		summarizeBy: none
+		sourceColumn: created_at
+
+	column created_date
+		dataType: dateTime
+		isHidden
+		formatString: d MMM yyyy
+		lineageTag: 2de8cccb-56cc-4379-a707-5ff38342f2ad
+		summarizeBy: none
+		sourceColumn: created_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Completed at'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm
+		lineageTag: 70708bd6-6bae-409c-a640-ed855cb84e40
+		summarizeBy: none
+		sourceColumn: completed_at
+
+	column 'Operation correlation ID'
+		dataType: string
+		lineageTag: a680b9ea-579d-4765-8c4d-60eea394a6e3
+		summarizeBy: none
+		sourceColumn: correlation_id
+
+	partition Operations = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema = "reporting", Item = "fact_provisioning_operation"]}[Data]
+				in
+				    View
+

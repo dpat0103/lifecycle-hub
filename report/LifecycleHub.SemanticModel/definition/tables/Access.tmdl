@@ -1,0 +1,62 @@
+/// Who holds which role now, one row per account and role.
+table Access
+	lineageTag: 56fc2b3f-6f8f-4c2a-a774-89395a851a94
+
+	column account_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 73fd1b6a-81ae-40b4-9b8d-7c1b49e356be
+		summarizeBy: none
+		sourceColumn: account_key
+
+	column app_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: c1445411-9866-402b-b10a-88dc8c203b1f
+		summarizeBy: none
+		sourceColumn: app_key
+
+	column person_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e22e61c2-eea6-4266-9d1e-eaa9e3c9bb29
+		summarizeBy: none
+		sourceColumn: person_key
+
+	column 'User name'
+		dataType: string
+		lineageTag: c8f45959-7c16-4979-abe0-ba6db12c4f5d
+		summarizeBy: none
+		sourceColumn: user_name
+
+	column 'Account status'
+		dataType: string
+		lineageTag: e67845b9-dff7-4653-a09b-9764e7eedade
+		summarizeBy: none
+		sourceColumn: account_status
+
+	column Role
+		dataType: string
+		lineageTag: 8ec8529e-d162-4d27-b2f6-990b871c4df8
+		summarizeBy: none
+		sourceColumn: role_name
+
+	column 'Last seen at'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm
+		lineageTag: bfc327bc-ef14-40ed-85da-5ff090a17b26
+		summarizeBy: none
+		sourceColumn: last_seen_at
+
+	partition Access = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema = "reporting", Item = "fact_account_role"]}[Data]
+				in
+				    View
+

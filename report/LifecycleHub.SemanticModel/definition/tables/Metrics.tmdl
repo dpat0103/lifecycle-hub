@@ -1,0 +1,126 @@
+/// Every number in the report. Definitions are in docs/metrics.md.
+table Metrics
+	lineageTag: e3f3b887-d177-4276-a172-063be1d44ca3
+
+	/// Findings detected in the period.
+	measure Findings = COUNTROWS(Findings)
+		formatString: #,0
+		lineageTag: 93d2b0f1-7365-46b4-ba59-47d78ae93b1f
+
+	/// Findings nobody has fixed or accepted.
+	measure 'Open findings' = CALCULATE([Findings], KEEPFILTERS(Findings[Finding status] = "Open"))
+		formatString: #,0
+		lineageTag: 9e9d3531-777b-4a92-8387-a4650c43ba21
+
+	/// Open findings older than 30 days at the as-of moment.
+	measure 'Open over 30 days' = CALCULATE([Open findings], KEEPFILTERS(Findings[Age] = "Over 30 days"))
+		formatString: #,0
+		lineageTag: 2328e240-5284-43d9-a16b-bb1c2b2639fd
+
+	/// Findings an operator accepted as they are.
+	measure 'Accepted findings' = CALCULATE([Findings], KEEPFILTERS(Findings[Finding status] = "Accepted"))
+		formatString: #,0
+		lineageTag: 03160ab4-447a-42e1-9342-83f5ecf5eab3
+
+	/// Findings detected by the last day of the period and not yet resolved or accepted on it.
+	measure 'Open at month end' =
+			VAR LastDay = MAX('Calendar'[Date])
+			RETURN
+				CALCULATE(
+					COUNTROWS(Findings),
+					REMOVEFILTERS('Calendar'),
+					Findings[detected_date] <= LastDay,
+					ISBLANK(Findings[resolved_date]) || Findings[resolved_date] > LastDay
+				)
+		formatString: #,0
+		lineageTag: a88f3a6d-5183-4530-9d9c-1abbba5c44c1
+
+	/// Detected to closed, for findings that were not fixed automatically. Uses the month they closed.
+	measure 'Average days to close' =
+			CALCULATE(
+				AVERAGE(Findings[days_to_resolve]),
+				KEEPFILTERS(Findings[Finding status] = "Closed later"),
+				USERELATIONSHIP(Findings[resolved_date], 'Calendar'[Date])
+			)
+		formatString: 0.0
+		lineageTag: 243cb918-f4fe-4417-97df-0f8f2df7a951
+
+	/// Detected to fixed, for findings the hub repaired itself.
+	measure 'Hours to auto-fix' =
+			CALCULATE(
+				AVERAGE(Findings[days_to_resolve]) * 24,
+				KEEPFILTERS(Findings[Finding status] = "Fixed automatically"),
+				USERELATIONSHIP(Findings[resolved_date], 'Calendar'[Date])
+			)
+		formatString: 0.0
+		lineageTag: 2bd3f5c1-d4c1-437b-aef6-dae22d662275
+
+	/// Changes the hub made or tried to make.
+	measure 'Operations count' = COUNTROWS(Operations)
+		formatString: #,0
+		lineageTag: cb1ac588-6da7-4754-8702-bbcb37a51545
+
+	/// Operations whose latest status is failed or dead-lettered.
+	measure 'Failed operations' = SUM(Operations[is_failed])
+		formatString: #,0
+		lineageTag: b9afc9ca-62d3-4d28-8cbe-3c754d109605
+
+	/// Failed operations as a share of all operations.
+	measure 'Failure rate' = DIVIDE([Failed operations], [Operations count])
+		formatString: 0.0%
+		lineageTag: f9712363-71d0-4d20-9e08-8514be9e92ac
+
+	/// Joiners, movers, leavers and rehires.
+	measure 'HR change count' = COUNTROWS('HR changes')
+		formatString: #,0
+		lineageTag: 3678b3e5-4381-497b-84d8-41f64fdd798f
+
+	/// Accounts that can be used now.
+	measure 'Active accounts' = CALCULATE(DISTINCTCOUNT(Access[account_key]), Access[Account status] = "Active")
+		formatString: #,0
+		lineageTag: 27291876-52b1-460d-acfc-8c4cc7fd4adc
+
+	/// Roles held by active accounts now.
+	measure 'Roles held' = CALCULATE(COUNT(Access[Role]), Access[Account status] = "Active")
+		formatString: #,0
+		lineageTag: 54b0890d-8fda-4900-a89e-90dbac865b3d
+
+	/// Operations in the current filters. When the page is filtered to certain findings, only operations for the people in them.
+	measure 'Related operations' =
+			VAR People = VALUES(Findings[person_key])
+			RETURN
+				IF(
+					ISFILTERED(Findings),
+					CALCULATE([Operations count], TREATAS(People, Person[person_key])),
+					[Operations count]
+				)
+		formatString: #,0
+		lineageTag: 1e4e763f-9a4e-41d6-b48e-44751263c862
+
+	/// HR changes in the current filters, limited in the same way as Related operations.
+	measure 'Related HR changes' =
+			VAR People = VALUES(Findings[person_key])
+			RETURN
+				IF(
+					ISFILTERED(Findings),
+					CALCULATE([HR change count], TREATAS(People, Person[person_key])),
+					[HR change count]
+				)
+		formatString: #,0
+		lineageTag: ffc3f277-2039-4846-911f-bb1416dcebc0
+
+	/// The end of the last successful reconciliation run.
+	measure 'Data as of' = "Synthetic data, as of " & FORMAT(MAX('Report info'[as_of]), "d MMM yyyy HH:mm") & " UTC"
+		lineageTag: a7aab400-90d0-4964-8ec3-a504765b885c
+
+	column Placeholder
+		dataType: string
+		isHidden
+		lineageTag: de8c5573-8f5a-4365-ad24-cdb00b10c4b4
+		summarizeBy: none
+		sourceColumn: Placeholder
+
+	partition Metrics = m
+		mode: import
+		source = #table(type table [Placeholder = text], {})
+

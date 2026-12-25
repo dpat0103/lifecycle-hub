@@ -1,0 +1,33 @@
+/// The apps the hub manages, plus the directory.
+table App
+	lineageTag: f4e8900f-f5d6-4a77-b979-5de97c5db3b8
+
+	column app_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: d4367349-25d8-4497-b43b-454176fd665c
+		summarizeBy: none
+		sourceColumn: app_key
+
+	column App
+		dataType: string
+		lineageTag: edbda4f1-cda2-4b27-8214-f6907514f89c
+		summarizeBy: none
+		sourceColumn: app_name
+
+	column 'App kind'
+		dataType: string
+		lineageTag: 59312394-45b1-48f5-a662-a782c0ed3365
+		summarizeBy: none
+		sourceColumn: app_kind
+
+	partition App = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema = "reporting", Item = "dim_app"]}[Data]
+				in
+				    View
+

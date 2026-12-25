@@ -1,0 +1,64 @@
+/// One row per day. The report's only date table.
+table Calendar
+	lineageTag: 0553bb86-6d30-41bd-8ded-b990d607dbfd
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: d MMM yyyy
+		lineageTag: aabee235-67c2-4969-bc36-40a5398dc432
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column year_number
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 3a492fde-6bb8-443f-b645-afe988b7b6f8
+		summarizeBy: none
+		sourceColumn: year_number
+
+	column month_number
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: d92acb33-2e10-46f4-8f15-0fc15f3d010c
+		summarizeBy: none
+		sourceColumn: month_number
+
+	column 'Month start'
+		dataType: dateTime
+		formatString: MMM yyyy
+		lineageTag: 418e8aac-4e62-4830-bf9f-126a4544b5d5
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Month
+		dataType: string
+		lineageTag: 28442811-6e61-4d79-a3c4-fb44102c7bf4
+		summarizeBy: none
+		sourceColumn: month_label
+		sortByColumn: month_sort
+
+	column month_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: fbafcbf0-bd20-4718-843d-9ccbc04ea1aa
+		summarizeBy: none
+		sourceColumn: month_sort
+
+	partition Calendar = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema = "reporting", Item = "dim_date"]}[Data]
+				in
+				    View
+

@@ -1,0 +1,135 @@
+/// Every difference reconciliation found.
+table Findings
+	lineageTag: 927393eb-5f1e-476b-96e0-5842581854a7
+
+	column 'Finding ID'
+		dataType: int64
+		formatString: 0
+		lineageTag: 9a12370e-3e67-4fb8-986b-1c11af69341f
+		summarizeBy: none
+		sourceColumn: finding_id
+
+	column app_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 8a08737f-ad89-42b4-aaaf-3d20b2538059
+		summarizeBy: none
+		sourceColumn: app_key
+
+	column person_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 224102a8-24af-4c1d-9342-90f87a6d2650
+		summarizeBy: none
+		sourceColumn: person_key
+
+	column Subject
+		dataType: string
+		lineageTag: 78e18f28-f70e-43f7-a0bb-4b7a6fa09296
+		summarizeBy: none
+		sourceColumn: subject_key
+
+	column 'Finding type'
+		dataType: string
+		lineageTag: a18de4a5-6630-4600-a985-f18b2e7c8b96
+		summarizeBy: none
+		sourceColumn: finding_type
+
+	column 'Finding status'
+		dataType: string
+		lineageTag: be2261ca-4cfe-4c47-8b43-66d8e5c8c4aa
+		summarizeBy: none
+		sourceColumn: finding_status
+
+	column 'Detected at'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm
+		lineageTag: 7804983d-d3fd-4625-a9f1-1153632ce59d
+		summarizeBy: none
+		sourceColumn: detected_at
+
+	column detected_date
+		dataType: dateTime
+		isHidden
+		formatString: d MMM yyyy
+		lineageTag: 3a98a616-3faa-4229-af1b-bcf6ce172534
+		summarizeBy: none
+		sourceColumn: detected_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Resolved at'
+		dataType: dateTime
+		formatString: yyyy-MM-dd HH:mm
+		lineageTag: 1357bec0-9e46-4782-9fad-93d97dd79f66
+		summarizeBy: none
+		sourceColumn: resolved_at
+
+	column resolved_date
+		dataType: dateTime
+		isHidden
+		formatString: d MMM yyyy
+		lineageTag: b7377f09-a9e2-4016-9d31-d9713c2504f3
+		summarizeBy: none
+		sourceColumn: resolved_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column days_to_resolve
+		dataType: double
+		isHidden
+		lineageTag: 79b57ec7-1043-49cf-864e-817b950dfa70
+		summarizeBy: none
+		sourceColumn: days_to_resolve
+
+	column 'Age in days'
+		dataType: int64
+		formatString: 0
+		lineageTag: 8dbebf3d-cefc-4134-b6ee-9f719886480d
+		summarizeBy: none
+		sourceColumn: age_days
+
+	column Age
+		dataType: string
+		lineageTag: 363fdc4a-920d-4ca4-87fa-a5c5b4e475a5
+		summarizeBy: none
+		sourceColumn: age_band
+		sortByColumn: age_band_sort
+
+	column age_band_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 1cafcaa6-4ef7-4793-a375-1906f4f83a5e
+		summarizeBy: none
+		sourceColumn: age_band_sort
+
+	column Details
+		dataType: string
+		lineageTag: 1ae78765-f1c2-4723-bb86-a5f359ce8667
+		summarizeBy: none
+		sourceColumn: summary
+
+	column 'Resolution note'
+		dataType: string
+		lineageTag: fbf39d5c-48bc-4a8f-b64b-0c7797d11299
+		summarizeBy: none
+		sourceColumn: resolution_note
+
+	column 'Finding correlation ID'
+		dataType: string
+		lineageTag: 73eeef40-7c98-46a6-a366-c464ad0f2b53
+		summarizeBy: none
+		sourceColumn: correlation_id
+
+	partition Findings = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema = "reporting", Item = "fact_finding"]}[Data]
+				in
+				    View
+
