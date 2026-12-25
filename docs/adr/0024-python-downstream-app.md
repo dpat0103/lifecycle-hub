@@ -29,8 +29,7 @@ The web framework is decision 21 in `AGENTS.md` Section 9, and how one app acts 
 
 ## Reasoning
 
-<!-- Draft. Owner to revise in their own words. -->
-The C# was not helping the project itself. One language makes the whole system easier to maintain and to explain. Testing both apps against one contract makes the swap safe, and shows the value of a standard interface.
+The C# was not helping the project. Python is the owner's strongest language, and using one language makes the whole system easier to maintain and to explain. Testing both apps against one contract makes the swap safe, and shows the value of a standard interface.
 
 ## Consequences
 

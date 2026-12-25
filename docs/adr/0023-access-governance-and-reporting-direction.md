@@ -23,8 +23,9 @@ Option 3. `docs/plans/roadmap.md` lists the releases and replaces the four phase
 
 ## Reasoning
 
-<!-- Draft. Owner to revise in their own words. -->
-The project should reflect processes, tools and outcomes that identity teams recognize, and be easy to explain to anyone. Reporting is where the owner has the least experience and wants the most practice, and it is what makes the results visible to people who will never open the code.
+The goal is a well-rounded identity and access management project that shows processes, tools and outcomes the industry recognizes, and that can be explained to anyone. It should keep growing over time as a way to sharpen those skills, rather than being built for one occasion.
+
+Reporting comes first because Power BI is where the owner has the least experience, and because showing outcomes clearly matters as much as producing them. Vendor reconciliation comes next because comparing user and role data from different sources, and flagging what does not match, is familiar and practical work. Certification follows because it needs the owners and managers that release adds.
 
 ## Consequences
 
