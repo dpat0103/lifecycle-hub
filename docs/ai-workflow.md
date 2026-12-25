@@ -7,7 +7,7 @@ This project is built with AI coding assistants (Claude Code and Codex). The own
 * **The owner decides.** Open design questions are listed in `AGENTS.md` Section 9. Assistants present options and tradeoffs but do not choose. Each decision is recorded as an ADR in `docs/adr/`.
 * **Propose before building.** Non-trivial work starts with a written plan: approach, alternatives, tests and risks.
 * **The core logic is owner-led.** Schemas, change detection, idempotency, ordering, reconciliation rules and the SCIM PATCH handler are written first by the owner, then reviewed with the assistant.
-* **Everything is reviewed.** Every change goes through a pull request that the owner reviews before merging. A reviewer agent checks changes against the project rules first.
+* **Everything is reviewed.** Every change goes through a pull request, and a reviewer agent checks it against the project rules. Once that review and CI pass, an assistant may merge it for the owner, who can ask to review any change first.
 * **Nothing touches the cloud without the owner.** Assistants write infrastructure code but cannot deploy or change Azure resources.
 
 ## The setup
