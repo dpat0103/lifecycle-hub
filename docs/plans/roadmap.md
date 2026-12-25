@@ -11,7 +11,7 @@ Lifecycle Hub answers three questions: who has access to what, should they still
 | `v1.0.0` | Showcase: polished report, recorded demo, case study | Planned |
 | Later | Entra ID, reminder automation, assisted review, Azure | Not scheduled |
 
-Only the active release has a detailed plan. The others are planned in detail when they start.
+A release is planned in detail when it starts. `v0.3.0` is next.
 
 ## v0.2.0 Reporting
 
