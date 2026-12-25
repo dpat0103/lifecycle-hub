@@ -4,9 +4,11 @@ Changes that people who use or run Lifecycle Hub will notice. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
 ### Added
 
-* A Power BI report with three pages: Overview, Discrepancies and Audit detail. Drill through from a chart to the people, changes and timestamps behind it.
+* A Power BI report with three pages: Overview, Discrepancies and Audit detail. Drill through from most charts to the people, changes and timestamps behind it.
 * `scripts/demo-history.ps1`, which creates a year of simulated history for the report in its own database.
 * Reporting views in the hub database, and a read-only login that can see only them.
 * Written definitions for every number in the report (`docs/metrics.md`).

@@ -6,7 +6,7 @@ The project brief and all working rules live in AGENTS.md, shared with other cod
 
 ## Claude Code specifics
 
-* The active plan is `docs/plans/v0.2-reporting.md`, and `docs/plans/roadmap.md` shows what follows. Read both at the start of every session. The project runs locally only: do not deploy or plan Azure work unless the owner resumes it (ADR 0022).
+* `docs/plans/roadmap.md` shows what is released and what is next. `v0.3.0` has no detailed plan yet, so write one before building. Read the roadmap, and the active plan once there is one, at the start of every session. The project runs locally only: do not deploy or plan Azure work unless the owner resumes it (ADR 0022).
 * Workflow commands in `.claude/skills/`:
   * `/start-session` at the start of every session
   * `/plan-phase-task <issue or task>` before any non-trivial change

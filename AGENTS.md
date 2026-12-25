@@ -248,8 +248,8 @@ Planned:
 
 `docs/plans/roadmap.md` lists the releases. Work only on the active one unless the owner says otherwise. Where a skill or agent says "phase plan", read the active release plan, and where one says "phase milestone", use the release milestone.
 
-* **Active:** `v0.2.0` Reporting. Plan: `docs/plans/v0.2-reporting.md`.
-* **Next:** `v0.3.0` Vendor reconciliation, `v0.4.0` Access certification, `v1.0.0` Showcase.
+* **Released:** `v0.2.0` Reporting (`docs/plans/v0.2-reporting.md`).
+* **Next:** `v0.3.0` Vendor reconciliation. Write its detailed plan and get it approved before building. Then `v0.4.0` Access certification, `v1.0.0` Showcase.
 * **History:** the project began with four dated phases. Phase 1 shipped as `v0.1.0` (`docs/plans/phase-1-local.md`). Phase 2, Azure, is paused (`docs/plans/phase-2-azure.md`, ADR 0022). The roadmap replaces the phases (ADR 0023).
 
 There are no fixed dates. A release ships when its "done when" list is true.

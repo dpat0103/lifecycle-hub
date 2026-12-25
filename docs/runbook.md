@@ -28,7 +28,7 @@ python -m pip install -r requirements-dev.txt
 | Start from scratch with 40 synthetic workers | `pwsh scripts/dev-reset.ps1 -Seed 40` |
 | Start the app, the hub and the HR simulator | `pwsh scripts/start-all.ps1` |
 | Stop the app, the hub and the HR simulator | `pwsh scripts/stop-all.ps1` |
-| Stop the containers (data is kept) | `pwsh scripts/dev-down.ps1` |
+| Stop the containers (deletes all local data) | `pwsh scripts/dev-down.ps1` |
 | Check SQL Server, Blob Storage and Service Bus | `pwsh scripts/smoke.ps1` |
 
 `dev-up` copies `.env.example` to `.env` the first time. `.env` holds local-only values; never put real credentials in it.
@@ -76,7 +76,7 @@ pwsh scripts/demo-history.ps1 --end 2026-12-24     # the same rows every time
 start report/LifecycleHub.pbip
 ```
 
-The history goes into its own database, `hub_demo`, and each run replaces it. The running system is not touched. `--seed`, `--days` and `--people` change the history. After `dev-reset`, run the command again.
+The history goes into its own database, `hub_demo`, and each run replaces it. The running system is not touched. `--seed`, `--days` and `--people` change the history. After `dev-down` or `dev-reset`, which delete all local data, run the command again.
 
 The first time, in Power BI Desktop:
 
