@@ -193,6 +193,8 @@ The first two need nothing running. The third runs against the SQL Server contai
 
 ## 8. What changes in Azure (Phase 2)
 
+Phase 2 is paused and nothing is deployed (ADR 0022); this describes what applies when it resumes.
+
 The code stays the same; only configuration and hosting change (AGENTS.md Section 14).
 
 | Local today | Azure in Phase 2 | What has to change |

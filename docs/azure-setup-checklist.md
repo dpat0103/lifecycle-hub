@@ -1,5 +1,7 @@
 # Azure setup checklist (owner prerequisites for Phase 2)
 
+> **Paused:** Phase 2 is on hold and nothing is deployed (ADR 0022). The subscription, tools and the group `sqladmins-lifecyclehub-dev` still exist, so a resume starts from this checklist.
+
 This is everything the owner sets up **by hand, once**, before task T2 in `docs/plans/phase-2-azure.md`. It does **not** create the system's resources (SQL, Service Bus, Function App, App Service and so on). Bicep creates those in T2, so don't create them in the portal. At T7 the useful parts of this file move into the bootstrap section of `docs/runbook.md`.
 
 Run every command yourself in PowerShell. Per `CLAUDE.md`, the AI never runs commands that create or change Azure resources.

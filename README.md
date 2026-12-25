@@ -4,7 +4,7 @@ When someone joins a company, changes roles or leaves, every system they use has
 
 Lifecycle Hub keeps an HR system of record, Microsoft Entra ID and downstream applications in agreement on who has access to what. It detects drift, fixes it according to policy, and keeps an audit history that answers "who had this access, when, and why."
 
-> **Status:** Phase 1, a complete local version, works end to end on a developer machine, with reconciliation, the audit query and web pages for HR, operators and the app. Azure deployment is Phase 2. See `docs/plans/`.
+> **Status:** Phase 1, a complete local version, works end to end on a developer machine, with reconciliation, the audit query and web pages for HR, operators and the app. Azure deployment (Phase 2) is paused and nothing runs in Azure: the project runs locally only for now (ADR 0022). See `docs/plans/`.
 
 ## How it works
 

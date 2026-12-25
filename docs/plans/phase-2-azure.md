@@ -1,5 +1,7 @@
 # Phase 2 Plan: First Azure Slice
 
+> **Paused on 2026-12-21.** The Azure dev environment was deleted and the project runs locally only (ADR 0022). The unfinished T4 migration work is on the branch `feat/32-azure-migrate`. Before resuming, recheck the regions, quotas and prices this plan relies on.
+
 Read `AGENTS.md` first. Everything there applies here, especially Section 2 (how we work together), Section 3 (hard rules) and Section 9 (open decisions). This file covers only the current phase.
 
 ## Goal

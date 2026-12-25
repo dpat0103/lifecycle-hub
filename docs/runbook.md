@@ -100,6 +100,8 @@ Integration tests use their own `*_test` databases, so they never touch the data
 
 ## Azure
 
+**Paused:** nothing is deployed and the project runs locally only (ADR 0022). This section is kept for when Phase 2 resumes.
+
 Phase 2 is being built in steps, so this section grows with each task. The owner runs every command here; AI assistants never create, change or delete Azure resources (`CLAUDE.md`). One-time setup of the subscription and tools is in `docs/azure-setup-checklist.md`.
 
 ### Deploy the infrastructure
@@ -157,11 +159,9 @@ az group delete --name rg-lifecyclehub-dev
 
 This deletes everything in the resource group, including the data in the three databases. A deployment recreates it all.
 
-The app registration `lifecyclehub-app-dev` lives in the tenant, not the resource group, so it stays. That's harmless: it costs nothing, and the next deployment reuses it and grants its roles to the new hub identity. Grants to the deleted hub identity may stay listed, pointing at nothing. To remove the registration as well (not tried yet: confirm on first use that Graph accepts a delete by `uniqueName`, and that a later deployment isn't blocked by the deleted registration, which Entra keeps in its deleted items for 30 days):
+The app registration `lifecyclehub-app-dev` lives in the tenant, not the resource group, so deleting the group leaves it. It costs nothing, and the next deployment reuses it and grants its roles to the new hub identity.
 
-```powershell
-az rest --method delete --url "https://graph.microsoft.com/v1.0/applications(uniqueName='lifecyclehub-app-dev')"
-```
+On 2026-12-21 the environment was torn down for good (ADR 0022): the resource group was deleted, then the registration with `az ad app delete --id <appId>` (the delete by `uniqueName` through Graph was not tried). Entra keeps a deleted registration in its deleted items for 30 days, so a deployment before about 2027-01-20 may collide with it: wait, permanently delete it from deleted items, or change its name. The budget can stay listed after its resource group is gone; `az consumption budget delete --budget-name budget-lifecyclehub-dev --resource-group rg-lifecyclehub-dev` removed it.
 
 ### What costs money while idle
 
