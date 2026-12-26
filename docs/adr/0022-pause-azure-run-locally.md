@@ -9,19 +9,19 @@ The deadline that Phase 2 was racing toward no longer applies, so the Azure dev 
 
 ## Context
 
-Phase 2 deployed the dev environment (`rg-lifecyclehub-dev`) to a pay-as-you-go subscription: an Azure SQL server with three databases, Service Bus Standard, a storage account, a Flex Consumption Function App, a B1 App Service in West US 2, Log Analytics and Application Insights (ADR 0021). The B1 plan billed about $12 a month whether or not anything ran, and the Service Bus Standard base charge would start once the 12 months of pay-as-you-go free services end (`docs/runbook.md`, "What costs money while idle"). The schedule in `AGENTS.md` Section 14 was set by an external demo date that no longer exists, and the owner wants to keep developing the project without paying for an idle environment.
+Phase 2 deployed the dev environment (`rg-lifecyclehub-dev`) to a pay-as-you-go subscription: an Azure SQL server with three databases, Service Bus Standard, a storage account, a Flex Consumption Function App, a B1 App Service in West US 2, Log Analytics and Application Insights (ADR 0021). The B1 plan billed about $12 a month whether or not anything ran, and the Service Bus Standard base charge would start once the 12 months of pay-as-you-go free services end (`docs/azure/deploy.md`, "What costs money while idle"). The schedule in `AGENTS.md` Section 14 was set by an external demo date that no longer exists, and the owner wants to keep developing the project without paying for an idle environment.
 
-Phase 1 already runs every component locally against the same engines: SQL Server in a container, Azurite and the Service Bus emulator (`docs/plans/phase-1-local.md`).
+Phase 1 already runs every component locally against the same engines: SQL Server in a container, Azurite and the Service Bus emulator (`docs/plans/archive/phase-1-local.md`).
 
 ## Options considered
 
-1. **Delete the environment, keep the Azure code dormant:** no cloud cost. `infra/`, the Azure paths in the hub and the app, and `docs/azure-setup-checklist.md` stay, so resuming is a redeploy. The cost is code that isn't exercised against Azure and may drift.
+1. **Delete the environment, keep the Azure code dormant:** no cloud cost. `infra/`, the Azure paths in the hub and the app, and `docs/azure/setup-checklist.md` stay, so resuming is a redeploy. The cost is code that isn't exercised against Azure and may drift.
 2. **Delete the environment and remove the Azure code:** a smaller codebase, but resuming means recovering it from history and re-deciding much of ADRs 0014 to 0021.
 3. **Keep the environment and scale it down:** F1 removes the B1 charge but brings its sleep and daily CPU limits, and the environment still needs upkeep and later the Service Bus base charge, for an environment nobody uses.
 
 ## Decision
 
-Option 1. On 2026-12-21 the resource group `rg-lifecyclehub-dev` (with its budget and role assignments) and the Entra app registration `lifecyclehub-app-dev` were deleted. The unfinished migration work for T4 is kept on the branch `feat/32-azure-migrate`. Phase 2 is paused, and `docs/plans/phase-1-local.md` and the local stack are the way to run the project.
+Option 1. On 2026-12-21 the resource group `rg-lifecyclehub-dev` (with its budget and role assignments) and the Entra app registration `lifecyclehub-app-dev` were deleted. The unfinished migration work for T4 is kept on the branch `feat/32-azure-migrate`. Phase 2 is paused, and `docs/plans/archive/phase-1-local.md` and the local stack are the way to run the project.
 
 ## Reasoning
 

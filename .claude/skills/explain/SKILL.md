@@ -14,6 +14,6 @@ Read the relevant code first. Then explain in this order:
 3. **Why it is built this way:** the design choices, the alternatives that were rejected, and any related ADR.
 4. **How it can fail:** what happens with bad input, duplicates, out-of-order messages, an unavailable dependency or a crash halfway through, and how the code handles each.
 5. **C# notes:** if the code is C#, explain any idiom that differs from Python, such as dependency injection, async/await, nullable reference types, LINQ or middleware.
-6. **Check your understanding:** end with two or three questions the owner should be able to answer about this code, such as questions an interviewer might ask. Do not answer them unless asked.
+6. **Check your understanding:** end with two or three questions the owner should be able to answer about this code. Do not answer them unless asked.
 
 Do not change any files.

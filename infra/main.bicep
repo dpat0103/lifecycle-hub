@@ -1,6 +1,8 @@
-// Every Azure resource Lifecycle Hub needs in one environment (Phase 2, T2).
+// Every Azure resource Lifecycle Hub needs in one environment.
+// Azure is paused (ADR 0022). T-numbers in these templates are tasks in
+// docs/plans/archive/phase-2-azure.md; the code for T4 to T6 was never built.
 // Deployed into an existing, empty resource group by the owner; see the
-// "Azure" section of docs/runbook.md. Each area lives in its own module so the
+// docs/azure/deploy.md. Each area lives in its own module so the
 // pieces can be read and reviewed one at a time.
 targetScope = 'resourceGroup'
 

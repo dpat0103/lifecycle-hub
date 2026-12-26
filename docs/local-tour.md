@@ -1,6 +1,6 @@
 # A guided tour of Lifecycle Hub, running locally
 
-This page is a hands-on tour of everything Phase 1 built. Read it top to bottom once: it explains what each piece does, why it exists, and gives you something to try at each step so you can watch it happen. `docs/architecture.md` is the reference; this page is the walkthrough.
+This page is a hands-on tour of the local system. Read it top to bottom once: it explains what each piece does, why it exists, and gives you something to try at each step so you can watch it happen. `docs/architecture.md` is the reference; this page is the walkthrough.
 
 ## 1. The problem in one paragraph
 
@@ -163,7 +163,7 @@ Invoke-RestMethod -Headers @{ Authorization = "Bearer $token" } "http://localhos
 Invoke-RestMethod -Headers @{ Authorization = "Bearer $token" } 'http://localhost:5281/scim/v2/Users?filter=userName eq "arden.calder@example.test"' | ConvertTo-Json -Depth 6
 ```
 
-Notice the shape: `externalId` is the HR worker ID, `roles` is a list, and `active` is how a leaver is represented. Now try it without the header: you get a `401` in SCIM's error format. In Phase 2 that same check is done with an Entra ID token instead of the dev token (ADR 0005, 0017).
+Notice the shape: `externalId` is the HR worker ID, `roles` is a list, and `active` is how a leaver is represented. Now try it without the header: you get a `401` in SCIM's error format. The Azure design uses an Entra ID token instead (ADR 0005, 0017), which is not built.
 
 (The user name above is from one seeded run; the population is random, so pick one from the first query.)
 
@@ -191,24 +191,9 @@ pwsh scripts/test-integration.ps1
 
 The first two need nothing running. The third runs against the SQL Server container, in separate `*_test` databases, so it never touches your demo data.
 
-## 8. What changes in Azure (Phase 2)
+## 8. The report
 
-Phase 2 is paused and nothing is deployed (ADR 0022); this describes what applies when it resumes.
-
-The code stays the same; only configuration and hosting change (AGENTS.md Section 14).
-
-| Local today | Azure in Phase 2 | What has to change |
-| --- | --- | --- |
-| SQL Server container, `sa` password | Azure SQL, Entra-only sign-in | Connection strings use managed identity, no passwords |
-| Service Bus emulator, connection string | Service Bus Standard | Managed identity instead of a shared key |
-| Azurite | Storage account | Managed identity; nightly file via Event Grid |
-| `func start` | Function App on Flex Consumption (ADR 0015) | Hosting only |
-| `dotnet run` | App Service, Linux Basic (ADR 0014) | Hosting only |
-| Dev bearer token (the `TODO(owner)` in `function_app.py`) | Entra token with the `Scim.Provision` role (ADR 0016, 0017) | The one real code change: token issuing in the hub, validation in the app |
-| Fake directory JSON | Still the fake directory | Graph arrives in Phase 3 |
-| HR simulator on your machine | Still on your machine, pointed at Azure's `hr` database (ADR 0019) | Configuration |
-
-Things the local stack cannot prove, flagged in the architecture doc: emulator behavior (Service Bus, Azurite) must be confirmed in Azure, and timings on Windows (for example the ~2 s refused-connection delay in the app-down scenario) differ from Linux.
+The hub's records also feed a three-page Power BI report: whether access is in good shape, what is wrong and where, and the evidence behind a number. It reads a year of simulated history, not the workers you just created. `docs/runbook.md` (Report) has the commands, and `docs/metrics.md` defines every number.
 
 ## 9. When something looks wrong
 

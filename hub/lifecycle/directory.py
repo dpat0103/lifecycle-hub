@@ -1,7 +1,7 @@
 """The directory, behind an interface (AGENTS.md Section 14).
 
 Locally the directory is a JSON file kept by the simulated HR process; in Azure
-it will be Microsoft Graph (Phase 3). The hub only reads it until AGENTS.md
+it would be Microsoft Graph, which is not built. The hub only reads it until AGENTS.md
 Section 9 item 8 is decided.
 """
 

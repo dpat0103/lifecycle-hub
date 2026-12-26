@@ -167,6 +167,7 @@ Items keep their original numbers so earlier references stay valid. Decided item
 * **20. How a revoke overrides a role mapping rule (`v0.4.0`):** reconciliation restores any role a rule grants, so a revoke needs a stored override, a rule change, or both.
 * **21. Web framework for the Python Downstream App (`v0.3.0`):** the standard library, as the HR simulator uses, or a framework such as FastAPI, which is a new dependency.
 * **23. How one Python app acts as several connected apps (`v0.3.0`):** a database per app, in line with ADR 0003, or one database with an app column.
+* **24. Whether a worker on leave of absence keeps access:** today they keep it (ADR 0008). Not scheduled into a release.
 
 ## 10. Decision log
 
@@ -246,11 +247,11 @@ Planned:
 * Emulators differ from the cloud services. Anything that depends on emulator behavior must be confirmed in Azure.
 * **Development happens on native Windows. Azure runs Linux.** Code must be cross-platform: no hard-coded path separators or drive letters, no reliance on case-insensitive file names. Developer scripts are PowerShell 7 (`pwsh`), which runs on Windows, Linux and in GitHub Actions. Line endings are normalized to LF by `.gitattributes`.
 
-`docs/plans/roadmap.md` lists the releases. Work only on the active one unless the owner says otherwise. Where a skill or agent says "phase plan", read the active release plan, and where one says "phase milestone", use the release milestone.
+`docs/plans/roadmap.md` lists the releases. Work only on the active one unless the owner says otherwise.
 
 * **Released:** `v0.2.0` Reporting (`docs/plans/v0.2-reporting.md`).
 * **Next:** `v0.3.0` Vendor reconciliation. Write its detailed plan and get it approved before building. Then `v0.4.0` Access certification, `v1.0.0` Showcase.
-* **History:** the project began with four dated phases. Phase 1 shipped as `v0.1.0` (`docs/plans/phase-1-local.md`). Phase 2, Azure, is paused (`docs/plans/phase-2-azure.md`, ADR 0022). The roadmap replaces the phases (ADR 0023).
+* **History:** the project began with four dated phases. Phase 1 shipped as `v0.1.0` (`docs/plans/archive/phase-1-local.md`). Phase 2, Azure, is paused (`docs/plans/archive/phase-2-azure.md`, ADR 0022). The roadmap replaces the phases (ADR 0023).
 
 There are no fixed dates. A release ships when its "done when" list is true.
 
@@ -270,14 +271,14 @@ The history should read like a professional team's: every change traceable to a 
 The shared engineering standards at the end of this file are the rules for issues, labels, branches, commits, pull requests, credit, screenshots, releases and decisions. This section adds only what is specific to Lifecycle Hub, and says so where it differs.
 
 ### Issues
-* Each release is a GitHub milestone. Release plan tasks (T1, T2 and so on) map to issues. The Phase 1 to Phase 4 milestones belong to the original plan.
+* Each release is a GitHub milestone. Release plan tasks (T1, T2 and so on) map to issues. The Phase 1 to Phase 4 milestones belong to the original plan and are closed.
 * Bugs found by deliberately breaking the system are logged the same way as any other bug.
 * Decision issues hold the discussion for an item in Section 9 and close with a link to the ADR.
 * **Labels:** new issues use the shared `type:` and `priority:` labels. Issues opened before #43 still carry the original labels (`feature`, `bug`, `chore`, `docs`, `decision`, `test`) Relabeling them is not planned yet.
 * **Project details in issues:** feature issues name the release and task id (for example `v0.2.0`, T3) and any Section 9 decisions they depend on. Decision issues name their Section 9 item. Bug issues say how the bug was found (normal use, a test, or deliberately breaking the system).
 
 ### Branch protection
-* GitHub Free cannot enforce branch protection on a private repository, so nothing on GitHub stops a push to `main`. The rule still applies: every change arrives through a pull request, and the owner's Claude Code settings block pushes straight to `main`.
+* No ruleset protects `main` yet, so nothing on GitHub stops a push to it. The rule still applies: every change arrives through a pull request, and the owner's Claude Code settings block pushes straight to `main`.
 
 ### Commits and credit
 * No commit messages that mention people, employers or anything outside the project.
@@ -297,7 +298,8 @@ The shared engineering standards at the end of this file are the rules for issue
 * **`docs/architecture.md`:** components, data flow, and how failures are handled.
 * **`docs/glossary.md`:** terms like joiner/mover/leaver, SCIM, idempotency, dead-letter queue and temporal table, explained simply.
 * **`docs/adr/`:** one short record per decision.
-* **`docs/runbook.md`:** how to run, reset, deploy and troubleshoot.
+* **`docs/runbook.md`:** how to run, reset and troubleshoot.
+* **`docs/azure/`:** the paused Azure setup and deployment notes.
 * **`docs/demo-script.md`:** the scenarios, step by step.
 
 ### Code clarity
@@ -327,6 +329,7 @@ The shared engineering standards at the end of this file are the rules for issue
 /docs/adr         Architecture Decision Records
 /docs/plans       roadmap and release plans
 /docs             architecture diagram, runbook, demo script
+/docs/azure       paused Azure setup and deployment notes
 /.github          CI/CD workflows
 ```
 

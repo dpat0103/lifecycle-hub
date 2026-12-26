@@ -101,7 +101,7 @@ The report normally reads `hub_demo`, which holds simulated history and which th
 
 ## Local and Azure
 
-The same code runs locally and in Azure; only configuration changes (Section 14 of AGENTS.md). Locally:
+The design is one codebase for both, switched by configuration (Section 14 of AGENTS.md), but the code Azure needs is not all built (ADR 0022). The stand-ins used locally:
 
 | Azure | Local |
 | --- | --- |
@@ -112,4 +112,4 @@ The same code runs locally and in Azure; only configuration changes (Section 14 
 | Microsoft Entra ID and Graph | A fake directory file (`tools/hrsim/directory.py`) |
 | Entra token between hub and app | A development-only bearer token (ADR 0011) |
 
-Emulator behavior must be confirmed in Azure in Phase 2, which is paused (ADR 0022).
+Azure is paused (ADR 0022). Behavior that only the emulators have shown must be confirmed there if it resumes.

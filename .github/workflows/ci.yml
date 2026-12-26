@@ -1,4 +1,4 @@
-# Lint, type checks and unit tests on every push and pull request (Phase 1, T10).
+# Lint, type checks and unit tests on every push and pull request.
 # Integration and end-to-end tests need the local stack (SQL Server, Azurite and
 # the Service Bus emulator) and stay local-only for now: scripts/test-integration.ps1
 # and scripts/run-scenarios.ps1.
@@ -94,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Builds and lints the templates only. Nothing signs in to Azure here; the
-    # owner deploys (CLAUDE.md), and GitHub deployments with OIDC are Phase 3.
+    # owner deploys (CLAUDE.md), and GitHub deployments are paused with Azure (ADR 0022).
     steps:
       - uses: actions/checkout@v4
 

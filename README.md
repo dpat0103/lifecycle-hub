@@ -64,11 +64,13 @@ pwsh scripts/test-integration.ps1                  # both against SQL Server (ne
 ## Documentation
 
 * `docs/architecture.md`: components, data flow and failure handling
+* `docs/local-tour.md`: a hands-on walkthrough of the local system
 * `docs/runbook.md`: running, resetting and troubleshooting
 * `docs/demo-script.md`: the demo scenarios step by step
 * `docs/metrics.md`: what every number in the report means
 * `docs/plans/roadmap.md`: what is released, active and planned
 * `docs/adr/`: architecture decision records
+* `docs/azure/`: the paused Azure setup and deployment notes
 * `docs/glossary.md`: terms explained in plain language
 * `docs/ai-workflow.md`: how AI coding assistants are used in this project
 * `CHANGELOG.md`: what changed in each release

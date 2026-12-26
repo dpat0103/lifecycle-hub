@@ -1,13 +1,13 @@
 ---
 name: plan-phase-task
 description: Produce a reviewable plan for a task or issue before any code is written. Covers approach, alternatives, tradeoffs, files, tests and open decisions.
-argument-hint: [issue number or phase task id]
+argument-hint: [issue number or release task id]
 disable-model-invocation: true
 ---
 
 Plan the work for: $ARGUMENTS
 
-Do not write code in this step. If the argument is an issue number, read it with `gh issue view`. If it is a phase task id such as T4, read it from the active phase plan in `docs/plans/`.
+Do not write code in this step. If the argument is an issue number, read it with `gh issue view`. If it is a release task id such as T4, read it from the active release plan in `docs/plans/`.
 
 Produce a plan with these sections:
 
@@ -18,7 +18,7 @@ Produce a plan with these sections:
 5. **Tests:** which unit, contract or integration tests will prove it works, including edge cases.
 6. **Dependencies:** any new package, with the reason and the alternative. Prefer none.
 7. **Open decisions:** anything that depends on AGENTS.md Section 9. Do not choose for the owner.
-8. **Who leads:** owner-led, pair or delegable per the phase plan. For owner-led work, outline what the owner should write and how you will help.
+8. **Who leads:** owner-led, pair or delegable per the release plan. For owner-led work, outline what the owner should write and how you will help.
 9. **Size check:** if this will not fit in one reviewable pull request, propose how to split it.
 10. **Branch name:** following AGENTS.md Section 16.
 

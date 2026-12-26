@@ -57,7 +57,7 @@ function Get-OdbcConnectionString {
 function Set-DerivedSettings {
     param([Parameter(Mandatory)] [string] $Root)
     # Locally everything connects as sa. Least-privilege identities arrive with
-    # managed identity in Phase 2; this is a local-only shortcut.
+    # managed identity if Azure resumes; this is a local-only shortcut.
     $env:HR_SQL_CONNECTION = Get-OdbcConnectionString -Database 'hr'
     $env:HUB_SQL_CONNECTION = Get-OdbcConnectionString -Database 'hub'
     $env:HISTORY_SQL_CONNECTION = Get-OdbcConnectionString -Database 'hub_demo'
