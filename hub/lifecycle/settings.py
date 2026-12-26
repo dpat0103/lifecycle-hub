@@ -1,7 +1,7 @@
 """Hub settings, read once from the environment.
 
 Locally the values come from .env through scripts/modules/LocalStack.psm1; in
-Azure they will come from app settings and managed identity (Phase 2). Switching
+Azure they would come from app settings and managed identity, which is not built. Switching
 between the two is configuration only (AGENTS.md Section 14).
 """
 

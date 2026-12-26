@@ -1,7 +1,7 @@
 """Logging with the correlation ID on every line.
 
-Locally the Functions host prints these lines to the console; in Azure they go
-to Application Insights (Phase 3). Either way, searching for one correlation ID
+Locally the Functions host prints these lines to the console; in Azure they would go
+to Application Insights. Either way, searching for one correlation ID
 shows the whole journey of one HR change (AGENTS.md Section 8).
 """
 

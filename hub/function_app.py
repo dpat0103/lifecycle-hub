@@ -57,7 +57,7 @@ def _ingest_service() -> HrIngestService:
 
 
 def _scim_client(target: AppRow) -> ScimClient:
-    # TODO(owner): Phase 2 replaces the dev token with an Entra token per app (ADR 0011).
+    # TODO(owner): replace the dev token with an Entra token per app when Azure resumes (ADR 0011).
     settings = _settings()
     return ScimClient(target.scim_base_url, settings.scim_dev_token, settings.scim_timeout_seconds)
 
@@ -392,7 +392,7 @@ def role_holders_report(req: func.HttpRequest) -> func.HttpResponse:
 # operator endpoints above, which are audited. Locally the Functions host does
 # not check keys; in Azure the views need a function key like every other
 # operator endpoint.
-# TODO(owner): decide how operators sign in to the console in Azure (Phase 3).
+# TODO(owner): decide how operators sign in to the console if Azure resumes.
 
 _CONSOLE_DIR = Path(__file__).parent / "console"
 _CONSOLE_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}

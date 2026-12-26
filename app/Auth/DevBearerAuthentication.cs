@@ -18,8 +18,8 @@ public sealed class DevBearerOptions : AuthenticationSchemeOptions
 
 /// <summary>
 /// Accepts <c>Authorization: Bearer &lt;token&gt;</c> when the token equals the configured
-/// development token. It stands in for Entra ID token validation (ADR 0005) until
-/// Phase 2, and <see cref="ScimAuthentication"/> refuses to start the app if it is
+/// development token. It stands in for Entra ID token validation (ADR 0005) which is not
+/// built yet (ADR 0022), and <see cref="ScimAuthentication"/> refuses to start the app if it is
 /// enabled outside the Development environment.
 /// </summary>
 // AuthenticationHandler is ASP.NET Core's base class for a sign-in scheme. The
@@ -112,7 +112,7 @@ public static class ScimAuthentication
         if (!devAuth.GetValue<bool>("Enabled"))
         {
             throw new InvalidOperationException(
-                "No SCIM authentication is configured. Entra ID token validation arrives in Phase 2; " +
+                "No SCIM authentication is configured. Entra ID token validation is not built yet (ADR 0022); " +
                 "for local development set Scim:DevAuth:Enabled=true in the Development environment.");
         }
         if (!environment.IsDevelopment())
