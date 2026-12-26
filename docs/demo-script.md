@@ -75,6 +75,10 @@ If you wait longer, the message is dead-lettered. It appears on the console's *D
 
 The answer comes from the app's own temporal tables, so it also covers changes made outside the hub.
 
+## 10. Rebuild
+
+Deploying everything from Bicep is paused with Azure (ADR 0022).
+
 ## 11. Report
 
 Not part of `run-scenarios.ps1`: it is done by hand in Power BI Desktop. Set it up first (`docs/runbook.md`, Report).

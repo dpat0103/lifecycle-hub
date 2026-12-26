@@ -1,8 +1,8 @@
-# Azure setup checklist (owner prerequisites for Phase 2)
+# Azure setup checklist (paused)
 
-> **Paused:** Phase 2 is on hold and nothing is deployed (ADR 0022). The subscription, tools and the group `sqladmins-lifecyclehub-dev` still exist, so a resume starts from this checklist.
+> **Paused:** Azure work is on hold and nothing is deployed (ADR 0022). The subscription, tools and the group `sqladmins-lifecyclehub-dev` still exist, so a resume starts from this checklist.
 
-This is everything the owner sets up **by hand, once**, before task T2 in `docs/plans/phase-2-azure.md`. It does **not** create the system's resources (SQL, Service Bus, Function App, App Service and so on). Bicep creates those in T2, so don't create them in the portal. At T7 the useful parts of this file move into the bootstrap section of `docs/runbook.md`.
+This is everything the owner sets up **by hand, once**, before task T2 in `docs/plans/archive/phase-2-azure.md`. It does **not** create the system's resources (SQL, Service Bus, Function App, App Service and so on). Bicep creates those in T2, so don't create them in the portal. At T7 the useful parts of this file move into the bootstrap section of `docs/azure/deploy.md`.
 
 Run every command yourself in PowerShell. Per `CLAUDE.md`, the AI never runs commands that create or change Azure resources.
 
@@ -105,7 +105,7 @@ The region has to offer **Flex Consumption**, **Azure SQL serverless** and the *
    az functionapp list-flexconsumption-runtimes --location <region> --runtime python --output table
    ```
 
-4. Check that **your subscription** can create the App Service plan there. The portal's Quotas page isn't reliable for this: on 2026-12-14 it showed a B1 limit of 30 in East US 2, but a deployment there failed with a limit of 0. Validating the whole deployment runs the same quota check as a real one and creates nothing (set the environment variables from `docs/runbook.md` first):
+4. Check that **your subscription** can create the App Service plan there. The portal's Quotas page isn't reliable for this: on 2026-12-14 it showed a B1 limit of 30 in East US 2, but a deployment there failed with a limit of 0. Validating the whole deployment runs the same quota check as a real one and creates nothing (set the environment variables from `docs/azure/deploy.md` first):
    ```powershell
    az deployment group validate --resource-group rg-lifecyclehub-dev --parameters infra/params/dev.bicepparam --query properties.provisioningState
    ```
@@ -186,4 +186,4 @@ While the resource group exists, the fixed cost is mostly the **App Service Basi
 - [ ] SQL admin group created, you're a member, object ID written down
 - [ ] Deployer work account created, Application Administrator, subscription Owner, in the SQL admin group, signed in with `az login`
 
-Then the plan continues with T2: deploy the Bicep as described in the Azure section of `docs/runbook.md`.
+Then the plan continues with T2: deploy the Bicep as described in the Azure section of `docs/azure/deploy.md`.

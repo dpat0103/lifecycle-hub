@@ -13,7 +13,7 @@ Wrap up this work session.
    * **Decisions:** any decisions the owner made, and whether each has an ADR and is reflected in AGENTS.md Sections 9 and 10
    * **Open questions:** every `TODO(owner):` added this session, with file and line
    * **Bugs:** anything found that should become a bug issue
-   * **Next:** the next task from the phase plan
+   * **Next:** the next task from the release plan
 3. If a decision was made but AGENTS.md or the ADRs were not updated, propose those updates now.
-4. If a phase task is complete, propose marking it done in the phase plan.
+4. If a release task is complete, propose marking it done in the release plan.
 5. Suggest one thing the owner should be able to explain from this session's work, as practice for walking through the project later.

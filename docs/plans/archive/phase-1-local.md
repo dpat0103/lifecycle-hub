@@ -1,5 +1,7 @@
 # Phase 1 Plan: Local MVP
 
+> **Archived.** A record of the original plan, not current work. See `docs/plans/roadmap.md`.
+
 Read `AGENTS.md` first. Everything there applies here, especially Section 2 (how we work together) and Section 9 (open decisions). This file covers only the current phase.
 
 ## Goal

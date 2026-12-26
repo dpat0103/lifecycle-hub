@@ -1,5 +1,7 @@
 # Phase 2 Plan: First Azure Slice
 
+> **Archived.** A record of the original plan, not current work. See `docs/plans/roadmap.md`.
+
 > **No longer the next step.** `roadmap.md` replaced the original phases, and Azure is now listed under "Later" (ADR 0023). The `v0.2.0` tag in T9 no longer applies: that version is now the reporting release.
 
 > **Paused on 2026-12-21.** The Azure dev environment was deleted and the project runs locally only (ADR 0022). The unfinished T4 migration work is on the branch `feat/32-azure-migrate`. Before resuming, recheck the regions, quotas and prices this plan relies on.

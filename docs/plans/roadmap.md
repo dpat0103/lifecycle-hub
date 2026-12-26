@@ -62,4 +62,4 @@ Candidates, in no fixed order. None blocks `v1.0.0`.
 * **Entra ID:** read a real test tenant through Microsoft Graph in place of the fake directory, read only
 * **Reminder automation:** notify reviewers and escalate, for example with Power Automate
 * **Assisted review:** summarize the context for a reviewer. A person always decides
-* **Azure:** the paused deployment (ADR 0022, `phase-2-azure.md`). It needs updating after the C# app is replaced
+* **Azure:** the paused deployment (ADR 0022, `archive/phase-2-azure.md`, `docs/azure/`). It needs updating after the C# app is replaced

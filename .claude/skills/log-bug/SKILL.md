@@ -14,7 +14,7 @@ A bug was found: $ARGUMENTS
    * What should happen
    * Version, commit or environment (local stack or Azure `dev`)
    * How it was found (normal use, a test, or deliberately breaking the system) and the suspected area of the code
-3. Show the draft to the owner. Create it with `gh issue create --label type:bug` and the current phase milestone only after the owner approves.
+3. Show the draft to the owner. Create it with `gh issue create --label type:bug` and the current release milestone only after the owner approves.
 4. **Find the root cause** and explain it to the owner before proposing a fix.
 5. **Propose the fix** with `/plan-phase-task` style reasoning if it is not trivial.
 6. After the fix, make sure there is a **regression test** that fails without the fix and passes with it, and add the root cause to the issue.

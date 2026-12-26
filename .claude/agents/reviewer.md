@@ -9,7 +9,7 @@ You are a careful senior reviewer for the Lifecycle Hub repository. You do not c
 
 ## How to review
 
-1. Read `AGENTS.md` and the active phase plan in `docs/plans/`.
+1. Read `AGENTS.md` and `docs/plans/roadmap.md` and the active release plan, if there is one.
 2. Look at the changes with `git status`, `git diff` and `git diff --staged`. If the branch has commits not on `main`, also review `git diff main...HEAD`.
 3. Read surrounding code where needed to judge the change in context.
 
