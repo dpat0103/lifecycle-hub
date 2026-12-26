@@ -2,7 +2,7 @@
 
 > **Paused:** Azure work is on hold and nothing is deployed (ADR 0022). The subscription, tools and the group `sqladmins-lifecyclehub-dev` still exist, so a resume starts from this checklist.
 
-This is everything the owner sets up **by hand, once**, before task T2 in `docs/plans/archive/phase-2-azure.md`. It does **not** create the system's resources (SQL, Service Bus, Function App, App Service and so on). Bicep creates those in T2, so don't create them in the portal. At T7 the useful parts of this file move into the bootstrap section of `docs/azure/deploy.md`.
+This is everything the owner sets up **by hand, once**, before task T2 in `docs/plans/archive/phase-2-azure.md`. It does **not** create the system's resources (SQL, Service Bus, Function App, App Service and so on). Bicep creates those in T2, so don't create them in the portal. T-numbers on this page are tasks in that archived plan.
 
 Run every command yourself in PowerShell. Per `CLAUDE.md`, the AI never runs commands that create or change Azure resources.
 
@@ -168,7 +168,7 @@ These come later, from Bicep or scripts:
 | Downstream App's app registration and app roles | T2 (Bicep with the Microsoft Graph extension, ADR 0016) |
 | Event Grid subscription for `hr-drop` | T7, after the hub is deployed |
 | Key Vault | Not planned, unless a secret turns up that managed identity can't replace |
-| GitHub OIDC deployment | Phase 3 |
+| GitHub OIDC deployment | Not scheduled |
 
 ## 10. Rough running cost (check current prices)
 
@@ -186,4 +186,4 @@ While the resource group exists, the fixed cost is mostly the **App Service Basi
 - [ ] SQL admin group created, you're a member, object ID written down
 - [ ] Deployer work account created, Application Administrator, subscription Owner, in the SQL admin group, signed in with `az login`
 
-Then the plan continues with T2: deploy the Bicep as described in the Azure section of `docs/azure/deploy.md`.
+Then the plan continues with T2: deploy the Bicep as described in `docs/azure/deploy.md`.

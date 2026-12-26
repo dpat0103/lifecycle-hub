@@ -23,4 +23,4 @@ Each task in a release plan is marked as one of:
 
 * **Owner-led:** the owner writes the first version, the assistant reviews and helps test.
 * **Pair:** the assistant proposes, the owner approves, then the assistant implements in small explained steps.
-* **Delegable:** routine work such as scaffolding, infrastructure templates, test fixtures and CI, implemented by the assistant after an approved plan and reviewed in full by the owner.
+* **Delegable:** routine work such as scaffolding, infrastructure templates, test fixtures and CI, implemented by the assistant after an approved plan; the owner can review any of it.

@@ -1,6 +1,6 @@
 // Parameters for the dev environment. Values that are specific to the owner's
 // tenant or machine are read from environment variables when the deployment
-// runs, so they never enter the repository. docs/runbook.md lists them. The
+// runs, so they never enter the repository. docs/azure/deploy.md lists them. The
 // required ones have no default, so a deployment stops before it starts if one
 // is missing; the owner's IP is optional.
 using '../main.bicep'

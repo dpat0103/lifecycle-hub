@@ -298,7 +298,8 @@ The shared engineering standards at the end of this file are the rules for issue
 * **`docs/architecture.md`:** components, data flow, and how failures are handled.
 * **`docs/glossary.md`:** terms like joiner/mover/leaver, SCIM, idempotency, dead-letter queue and temporal table, explained simply.
 * **`docs/adr/`:** one short record per decision.
-* **`docs/runbook.md`:** how to run, reset, deploy and troubleshoot.
+* **`docs/runbook.md`:** how to run, reset and troubleshoot.
+* **`docs/azure/`:** the paused Azure setup and deployment notes.
 * **`docs/demo-script.md`:** the scenarios, step by step.
 
 ### Code clarity
@@ -328,6 +329,7 @@ The shared engineering standards at the end of this file are the rules for issue
 /docs/adr         Architecture Decision Records
 /docs/plans       roadmap and release plans
 /docs             architecture diagram, runbook, demo script
+/docs/azure       paused Azure setup and deployment notes
 /.github          CI/CD workflows
 ```
 
